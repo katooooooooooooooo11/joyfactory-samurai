@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- 外へのつなぎを封じる：読み込み・通信は自分のサイトだけ（AI の部品が使われ方の数を Google に送るのを止める。写真も外に出ない） -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://mqiekzblsscucxgstcov.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>侍の写真</title>
+<style>
+/* 12/14 Canva と同じ作り：画面は白・うすい灰色。上の帯だけ店の紺（#121820）、［次へ］は赤。選んでいる印は紫の枠（Canva と同じ） */
+:root{--bg:#F1F2F6;--sf:#fff;--sf2:#E7E9EE;--line:#DADDE3;--ink:#1A1D22;--ink2:#5F6873;--ac:#121820;--act:#22405C;--acs:#E3E8F0;--acl:#B8C2CF;--nv:#121820;--red:#D7141E;--sel:#8B3DFF;--selb:#F3EDFF;--selt:#5B21D6}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",Roboto,"Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%}
+.bar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:2px;height:52px;padding:0 6px;background:var(--nv);color:#fff}
+.bar button{min-width:44px;min-height:44px;padding:0 6px;border:0;background:none;color:#fff;font:inherit;font-size:15px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:2px}
+.bar button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bar button:disabled{opacity:.4;cursor:default}
+.bar h1{flex:1;margin:0 0 0 8px;font-size:17px;font-weight:700;white-space:nowrap}
+.bar .st{font-size:13px;color:#C9D1DA;white-space:nowrap;padding-right:6px}
+.bar .sp{flex:1}
+.bar .next{margin-left:4px;padding:0 16px;border-radius:10px;background:var(--red);font-weight:700}
+.ed{display:none!important}
+body.s2 .ed{display:inline-flex!important}
+body.s2 #ttl,body.s2 #st,body.s2 #back .bt{display:none}
+.menu{position:fixed;top:50px;right:8px;z-index:7;min-width:170px;padding:6px;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:700;white-space:nowrap;cursor:pointer}
+.menu button:disabled{opacity:.4;cursor:default}
+.menu svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+main{max-width:480px;margin:0 auto;padding:12px 16px calc(24px + env(safe-area-inset-bottom))}
+.step{display:none}.step.on{display:block}
+.lead{font-size:15px;line-height:1.55;margin:4px 0 14px}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border-radius:12px;border:0;background:var(--ac);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.big.sec{background:#fff;border:1px solid var(--acl);color:var(--act)}
+.big+.big{margin-top:10px}
+.big svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.how{margin:18px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.how li{display:flex;gap:10px;align-items:flex-start;padding:10px 2px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.5}
+.how b{flex:none;width:22px;height:22px;border-radius:999px;background:var(--acs);color:var(--act);font-size:12px;display:flex;align-items:center;justify-content:center}
+.chk{background-color:#E4E7EB;background-image:linear-gradient(45deg,#C9CED5 25%,transparent 25%,transparent 75%,#C9CED5 75%),linear-gradient(45deg,#C9CED5 25%,transparent 25%,transparent 75%,#C9CED5 75%);background-size:16px 16px;background-position:0 0,8px 8px}
+/* ② 編集：上の帯の下を、写真の場所（真ん中）と下の帯に分ける */
+/* 大きくした物の枠が画面の外へ出ても、画面が横に広がらないように切る */
+body.s2 main{overflow:hidden;max-width:480px;padding:0;height:calc(100vh - 52px);height:calc(100dvh - 52px);display:flex;flex-direction:column}
+#s2.on{display:flex;flex-direction:column;flex:1;min-height:0}
+.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+.pvw{position:relative;width:300px}
+.prev{display:block;width:100%;height:auto;aspect-ratio:7/8;box-shadow:0 2px 10px rgba(0,0,0,.14)}
+.pvw #pvd{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.pvw.erase #pvd{cursor:crosshair}
+/* 選んだ物の枠：紫の線・四隅の白い丸（引くと大きさ）・枠の下に［回す］［動かす］の丸。押せる所は 44 */
+#ov{position:absolute;inset:0;pointer-events:none;z-index:3}
+.fr{position:absolute;border:2px solid var(--sel);transform-origin:50% 50%}
+.hd{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:auto;touch-action:none;cursor:nwse-resize}
+.hd::after{content:"";position:absolute;left:14px;top:14px;width:16px;height:16px;border-radius:50%;background:#fff;border:1.5px solid #9AA0A8;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.hd.h0{left:0;top:0}.hd.h1{left:100%;top:0;cursor:nesw-resize}.hd.h2{left:0;top:100%;cursor:nesw-resize}.hd.h3{left:100%;top:100%}
+.tools{position:absolute;left:50%;top:100%;margin-top:4px;transform:translateX(-50%);display:flex;gap:2px;pointer-events:auto}
+.tools.in{top:auto;bottom:4px;margin-top:0}
+.tools button{width:44px;height:44px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab}
+.tools button span{width:30px;height:30px;border-radius:50%;background:#fff;border:1.5px solid #C3C7CE;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.tools svg,.nudge svg,.ebar svg,.sh svg,.ly svg{fill:none;stroke:#222;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tools svg{width:18px;height:18px}
+/* 下の帯（白・角丸・影）。何も選んでいない時／選んでいる時／なぞって消す時で中身が変わる */
+.dock{flex:none;padding:0 8px calc(10px + env(safe-area-inset-bottom))}
+.ebar{display:flex;align-items:center;gap:2px;min-height:64px;padding:4px 6px;background:#fff;border-radius:14px;box-shadow:0 1px 8px rgba(0,0,0,.12)}
+.ebar .it{flex:1 0 auto;min-width:44px;min-height:56px;padding:0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:10px;background:none;color:#222;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+.ebar .it svg{width:24px;height:24px}
+.ebar .it[aria-pressed=true]{background:var(--selb);color:var(--selt)}
+.ebar .it[aria-pressed=true] svg{stroke:var(--selt)}
+.ebar .it:disabled{opacity:.35;cursor:default}
+.ebar .msg{flex:1;margin:0 8px;font-size:14px;font-weight:700;line-height:1.4;text-align:center}
+.ok{flex:none;width:46px;height:46px;margin-left:4px;padding:0;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ok svg{width:24px;height:24px;fill:none;stroke:#222;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.nudge{display:flex;gap:6px;margin:0 0 8px;padding:10px;background:#fff;border-radius:14px;box-shadow:0 1px 8px rgba(0,0,0,.12)}
+.nudge button{flex:1;min-height:44px;border:1px solid #CCD0D6;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.nudge svg{width:22px;height:22px}
+/* 下から出る板（デザイン・色・フィルター・レイヤー）：つまみ・真ん中に題・右上に［✓］ */
+.sheet{flex:none;max-height:52vh;max-height:52dvh;overflow:auto;padding:0 16px calc(16px + env(safe-area-inset-bottom));background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -2px 12px rgba(0,0,0,.15)}
+.grab{position:sticky;top:0;height:20px;margin:0 -16px;display:flex;align-items:center;justify-content:center;background:#fff;touch-action:none;cursor:grab}
+.grab i{width:36px;height:4px;border-radius:2px;background:#ccc}
+.sh{display:flex;align-items:center;justify-content:center;position:relative;min-height:44px;margin-bottom:8px;font-size:16px;font-weight:700;white-space:nowrap}
+.sh button{position:absolute;right:-10px;top:0;width:44px;height:44px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.sh svg{width:24px;height:24px;stroke-width:2.2}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.grid button{min-height:44px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:700;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+.grid img,.grid canvas{display:block;width:100%;border-radius:8px;border:1px solid #DDD}
+.grid img{aspect-ratio:7/8}
+.grid canvas{aspect-ratio:1;background:var(--sf2)}
+.grid button[aria-pressed=true] img,.grid button[aria-pressed=true] canvas{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel)}
+.grid button[aria-pressed=true]{color:var(--selt)}
+.grid.fl{grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}
+.grid.fl button{font-size:11px}
+.sw{display:flex;justify-content:center;gap:12px}
+.sw button{min-width:64px;min-height:64px;padding:4px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:700;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+.sw .dot{width:40px;height:40px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.sw button[aria-pressed=true] .dot{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--sel)}
+.sw button[aria-pressed=true]{color:var(--selt)}
+.ly{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:0 8px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer;text-align:left}
+.ly svg{width:24px;height:24px}
+.ly[aria-pressed=true]{color:var(--selt)}
+.ly[aria-pressed=true] svg{stroke:var(--selt)}
+.qrbox{background:#fff;border-radius:14px;padding:16px;margin:4px auto 0;width:256px;box-shadow:0 0 0 1px var(--line)}
+.qrbox img,.qrbox canvas{display:block;width:224px;height:224px;image-rendering:pixelated}
+.qrt{text-align:center;margin:12px 0 2px;font-size:20px;font-weight:700;line-height:1.3}
+.qrj{text-align:center;font-size:14px;color:var(--ink2);margin:0}
+.del{text-align:center;font-size:14px;color:#A35A00;margin:10px 0 16px}
+.mini{display:block;width:112px;aspect-ratio:7/8;margin:0 auto 6px;border-radius:6px}
+.ph{margin:16px auto 6px;width:62%}
+.ph canvas{display:block;width:100%;height:auto;border-radius:10px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+body.tab .cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:120px;border-radius:14px;border:2px solid var(--ac);background:#fff;color:var(--ink);font:inherit;cursor:pointer}
+.cd b{font-size:44px;line-height:1}
+.cd span{font-size:14px;color:var(--ink2);white-space:nowrap}
+.cd.has{background:var(--ac);color:#fff}.cd.has span{color:#C9D1DA}
+.cd:disabled{border-color:var(--line);color:#B0B6BE;cursor:default}
+.alt{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.pw{display:block;width:100%;min-height:52px;padding:0 14px;margin:0 0 10px;border:1px solid var(--acl);border-radius:12px;font:inherit;font-size:17px;background:#fff;color:var(--ink)}
+.home{display:block;text-align:center;margin:14px 0 0;min-height:44px;line-height:44px;color:var(--act);font-size:15px;font-weight:700;text-decoration:none}
+#mn{width:224px;margin:8px auto 16px}
+.err{color:#C62828;font-size:14px;margin:10px 0}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+/* ---- タブレットの幅（900 以上・横置きの iPad）：Canva のタブレットの幅と同じ作り（12/14 運営）。スマホの幅は上のまま ----
+   道具は左の縦の帯・板は帯の右に横から出る・選んだ時の道具は上の帯のすぐ下に横一列・選んだ物の下は［回す］だけ */
+.ok .tl{display:none}
+body.s2.tab main{max-width:none;padding-left:84px}
+body.tab .bar .sp{flex:0 0 0}
+body.tab #bUndo,body.tab #bMore{margin-left:auto}
+body.tab #s2.on{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"sh top" "sh st"}
+body.tab .stage{grid-area:st}
+body.tab .dock{grid-area:top;display:flex;align-items:center;gap:0;margin:10px 16px 0;padding:0}
+body.tab .dock.on{padding:6px 8px;background:#fff;border-radius:14px;box-shadow:0 1px 8px rgba(0,0,0,.12)}
+body.tab #barMain{position:fixed;left:0;top:52px;bottom:0;width:84px;z-index:4;flex-direction:column;justify-content:flex-start;gap:4px;min-height:0;padding:10px 4px;border-radius:0;box-shadow:1px 0 0 var(--line)}
+body.tab #barMain .it{flex:0 0 auto;width:76px;min-height:64px;padding:0 2px}
+body.tab #nudge{margin:0 10px 0 0;padding:0 10px 0 0;background:none;border-radius:0;box-shadow:none;border-right:1px solid var(--line)}
+body.tab #nudge button{flex:0 0 52px}
+body.tab #barSel,body.tab #barErase{flex:1;min-height:44px;padding:0;background:none;border-radius:0;box-shadow:none;gap:8px}
+body.tab #barSel .it{flex:0 0 auto;flex-direction:row;min-height:44px;padding:0 14px;border:1px solid #CCD0D6;font-size:14px}
+body.tab #barSel .it svg,body.tab #itNudge{display:none}
+body.tab .ok{margin-left:auto;width:auto;height:44px;padding:0 14px;border-radius:10px;box-shadow:none;gap:4px;font:inherit;font-size:14px;font-weight:700;color:#222}
+body.tab .ok svg{width:20px;height:20px}
+body.tab .ok .tl{display:inline}
+body.tab .sheet{grid-area:sh;grid-row:1/3;width:340px;max-height:none;padding:0 16px 16px;border-radius:0;box-shadow:1px 0 0 var(--line)}
+body.tab .grab,body.tab #shOk{display:none}
+body.tab .sh{justify-content:flex-start;margin:8px 0}
+body.tab #td{grid-template-columns:repeat(2,1fr)}
+body.tab #hMov{display:none}
+</style>
+</head>
+<body>
+<div class="bar"><button id="back" aria-label="もどる" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span class="bt">もどる</span></button><h1 id="ttl">侍の写真</h1><span class="st" id="st">1 / 3</span><button id="bUndo" class="ed" aria-label="元に戻す" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button><button id="bRedo" class="ed" aria-label="やり直す" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button><span class="sp ed"></span><button id="bMore" class="ed" aria-label="ほかの操作" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button><button id="bDone" class="next ed">次へ</button></div>
+<!-- 右上の［…］の中：全部もどす -->
+<div class="menu" id="menu" hidden><button id="bEraseAll" disabled><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg>全部もどす</button></div>
+<main>
+  <!-- ① 写真を撮る・選ぶ -->
+  <section class="step on" id="s1">
+    <!-- 12/14 2階のスマホで上げた写真を、札の番号で開く（置き場は kumo.js） -->
+    <div id="kOut" hidden>
+      <p class="lead">この端末を、2階で上げた写真につなぎます（スタッフ）</p>
+      <input type="password" id="kPw" class="pw" placeholder="施設の合言葉" autocomplete="current-password">
+      <button class="big" id="kIn">つなぐ</button>
+      <p class="err" id="kErr" hidden></p>
+    </div>
+    <div id="kOn" hidden>
+      <p class="lead">札の番号を押してください</p>
+      <div class="cards" id="cards"></div>
+    </div>
+    <div class="alt">
+    <button class="big sec" id="bShot"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>この端末で撮る</button>
+    <button class="big sec" id="bPick"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4"/></svg>撮った写真から選ぶ</button>
+    <input type="file" id="fShot" accept="image/*" capture="environment">
+    <input type="file" id="fPick" accept="image/*">
+    <!-- 切り抜いている間：撮った写真の上を光が流れる（JF.load の jf-sk と同じ見た目）。進み具合は画面の上の棒と札 -->
+    <div class="ph jf-sk" id="ph" data-jfsk="" hidden><canvas id="phc"></canvas></div>
+    <p class="err" id="err" hidden></p>
+    <ul class="how">
+      <li><b>1</b>頭から足まで、刀の先まで入れて撮る</li>
+      <li><b>2</b>人のうしろは全部が緑になるように</li>
+    </ul>
+    </div>
+    <a class="home" id="home" href="https://lustrous-fairy-39a621.netlify.app/world/samurai" hidden>館内案内にもどる</a>
+  </section>
+
+  <!-- ② 仕上げ（Canva と同じ作り）：写真の上の人・文字・帯を押して選ぶ。下の帯は、選んでいない時と選んでいる時で変わる -->
+  <section class="step" id="s2">
+    <div class="stage" id="stage">
+      <div class="pvw" id="pvw"><canvas class="prev chk" id="pv" width="525" height="600"></canvas><canvas id="pvd" width="525" height="600"></canvas>
+        <div id="ov" hidden><div class="fr" id="fr"><i class="hd h0"></i><i class="hd h1"></i><i class="hd h2"></i><i class="hd h3"></i>
+          <div class="tools" id="tools"><button id="hRot" aria-label="回す"><span><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg></span></button><button id="hMov" aria-label="動かす"><span><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></span></button></div></div></div>
+      </div>
+    </div>
+    <div class="dock" id="dock">
+      <div class="nudge" id="nudge" hidden><button data-k="l" aria-label="左へ少し"><svg viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></svg></button><button data-k="u" aria-label="上へ少し"><svg viewBox="0 0 24 24"><path d="M12 20V4M6 10l6-6 6 6"/></svg></button><button data-k="d" aria-label="下へ少し"><svg viewBox="0 0 24 24"><path d="M12 4v16M6 14l6 6 6-6"/></svg></button><button data-k="r" aria-label="右へ少し"><svg viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button></div>
+      <!-- 何も選んでいない時 -->
+      <div class="ebar" id="barMain">
+        <button class="it" id="itD"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18"/></svg>デザイン</button>
+        <button class="it" id="itC"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/></svg>色</button>
+        <button class="it" id="itF"><svg viewBox="0 0 24 24"><circle cx="9" cy="10" r="5"/><circle cx="15" cy="14" r="5"/></svg>フィルター</button>
+        <button class="it" id="itErase" hidden><svg viewBox="0 0 24 24"><path d="M14 4l6 6-9 9H5v-6z"/><path d="M4 21h16"/></svg>なぞって消す</button>
+        <button class="it" id="itL1"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>レイヤー</button>
+      </div>
+      <!-- 人・文字・帯を選んでいる時 -->
+      <div class="ebar" id="barSel" hidden>
+        <button class="it" id="itNudge" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>微調整</button>
+        <button class="it" id="itL2"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>レイヤー</button>
+        <button class="it" id="itHome"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg>元の位置</button>
+        <button class="ok" id="okSel" aria-label="選ぶのをやめる"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg><span class="tl">終える</span></button>
+      </div>
+      <!-- なぞって消す時（2人以上の写真だけ） -->
+      <div class="ebar" id="barErase" hidden><p class="msg" id="ersMsg"></p><button class="ok" id="okErase" aria-label="なぞって消すを終える"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
+    </div>
+    <!-- 下から出る板：選ぶとすぐ写真に映る。［✓］で閉じる -->
+    <div class="sheet" id="sheet" hidden>
+      <div class="grab" id="grab"><i></i></div>
+      <div class="sh"><span id="shT"></span><button id="shOk" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
+      <div id="shD"><div class="grid" id="td"></div>
+      </div>
+      <div id="shC"><div class="sw" id="cc"><button data-c="red" aria-pressed="true"><span class="dot" style="background:#E00010"></span>赤</button><button data-c="blue"><span class="dot" style="background:#0060E0"></span>青</button><button data-c="green"><span class="dot" style="background:#00A030"></span>緑</button></div></div>
+      <div id="shF"><div class="grid fl" id="th"></div></div>
+      <div id="shL"></div>
+    </div>
+  </section>
+
+  <!-- ③ できあがり：保存（12/14 今日の実験はタブレットに保存。QR は置き場が決まってから） -->
+  <section class="step" id="s3">
+    <canvas class="mini chk" id="mn" width="224" height="256"></canvas>
+    <button class="big" id="bSave"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 19h14"/></svg>保存する</button>
+    <button class="big" id="bNext">次のお客さまへ</button>
+    <button class="big sec" id="bFix">仕上げに戻る</button>
+  </section>
+</main>
+<script src="jfload.js"></script>
+<script src="kirinuki.js"></script>
+<script src="gousei.js"></script>
+<script src="kumo.js"></script>
+<!-- AI（人の形）：MediaPipe の multiclass（Apache 2.0）。部品と模型は 見本i\ の中だけから読む。画面を開いた時に用意を始める -->
+<script type="module" src="ai_load.mjs"></script>
+<script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- 12/14 2階のスタッフのスマホで撮った侍の写真を、札の番号をつけて置き場に上げる。1階のタブレットで同じ番号を押すと開く -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://mqiekzblsscucxgstcov.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>侍の写真を上げる</title>
+<style>
+:root{--bg:#F1F2F6;--ink:#1A1D22;--ink2:#5F6873;--ac:#121820;--act:#22405C;--acl:#B8C2CF;--line:#DADDE3;--red:#D7141E}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",Roboto,"Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%}
+.bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;height:52px;padding:0 16px;background:var(--ac);color:#fff}
+.bar h1{margin:0;font-size:17px;font-weight:700;white-space:nowrap}
+main{max-width:480px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+.lead{font-size:15px;line-height:1.55;margin:4px 0 14px}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border-radius:12px;border:0;background:var(--ac);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.big.sec{background:#fff;border:1px solid var(--acl);color:var(--act)}
+.big.red{background:var(--red)}
+.big+.big{margin-top:10px}
+.big:disabled{opacity:.45;cursor:default}
+.big svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pw{display:block;width:100%;min-height:52px;padding:0 14px;margin:0 0 10px;border:1px solid var(--acl);border-radius:12px;font:inherit;font-size:17px;background:#fff;color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:18px}
+.cd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:104px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--ink);font:inherit;cursor:pointer}
+.cd b{font-size:40px;line-height:1}
+.cd span{font-size:13px;color:var(--ink2);white-space:nowrap}
+.cd[aria-pressed="true"]{border-color:var(--ac);background:var(--ac);color:#fff}
+.cd[aria-pressed="true"] span{color:#C9D1DA}
+.box{background:#fff;border-radius:14px;padding:16px;margin:0 0 14px;box-shadow:0 0 0 1px var(--line)}
+.box p{margin:0 0 12px;font-size:16px;line-height:1.5;font-weight:700}
+.err{color:#C62828;font-size:14px;margin:10px 0}
+.ok{font-size:18px;font-weight:700;line-height:1.5;margin:4px 0 12px}
+.ok b{font-size:24px}
+.pv{display:block;max-width:100%;max-height:46vh;margin:0 auto 14px;border-radius:10px}
+.st{font-size:15px;color:var(--ink2);text-align:center;margin:12px 0}
+</style>
+</head>
+<body>
+<div class="bar"><h1>侍の写真を上げる</h1></div>
+<main>
+  <div id="out" hidden>
+    <p class="lead">このスマホを置き場につなぎます（初めの1回だけ）</p>
+    <input type="password" id="pw" class="pw" placeholder="施設の合言葉" autocomplete="current-password">
+    <button class="big" id="bIn">つなぐ</button>
+    <p class="err" id="inErr" hidden></p>
+  </div>
+
+  <div id="pick" hidden>
+    <p class="lead">お客さまに渡す札の番号を選んでください</p>
+    <div class="cards" id="cards"></div>
+    <div class="box" id="ask" hidden>
+      <p id="askT"></p>
+      <button class="big red" id="bRep">置き換える</button>
+      <button class="big sec" id="bNo">やめる</button>
+    </div>
+    <button class="big" id="bShot" disabled><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>写真を撮る</button>
+    <button class="big sec" id="bPick" disabled><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4"/></svg>撮った写真から選ぶ</button>
+    <input type="file" id="fShot" accept="image/*" capture="environment" hidden>
+    <input type="file" id="fPick" accept="image/*" hidden>
+    <p class="st" id="st" hidden></p>
+    <p class="err" id="err" hidden></p>
+  </div>
+
+  <div id="done" hidden>
+    <p class="ok">札 <b id="dN"></b> に上げました。<br>1階のタブレットで <b id="dN2"></b> を押してください</p>
+    <img class="pv" id="pv" alt="">
+    <button class="big" id="bAgain">続けて上げる</button>
+  </div>
+</main>
+<script src="kumo.js"></script>
+<script src="up.js"></script>
+</body>
+</html>
