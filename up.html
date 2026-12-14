@@ -22,12 +22,12 @@ main{max-width:480px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-i
 .big:disabled{opacity:.45;cursor:default}
 .big svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pw{display:block;width:100%;min-height:52px;padding:0 14px;margin:0 0 10px;border:1px solid var(--acl);border-radius:12px;font:inherit;font-size:17px;background:#fff;color:var(--ink)}
-.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:18px}
-.cd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:104px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--ink);font:inherit;cursor:pointer}
-.cd b{font-size:40px;line-height:1}
-.cd span{font-size:13px;color:var(--ink2);white-space:nowrap}
-.cd[aria-pressed="true"]{border-color:var(--ac);background:var(--ac);color:#fff}
-.cd[aria-pressed="true"] span{color:#C9D1DA}
+.add{display:flex;gap:10px}
+.add .pw{flex:1;margin:0;font-size:22px;font-weight:700}
+.add .big{width:auto;padding:0 24px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px;min-height:8px}
+.chip{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 4px 0 16px;border:0;border-radius:999px;background:var(--ac);color:#fff;font:inherit;font-size:20px;font-weight:700;cursor:pointer}
+.chip i{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;font-style:normal;font-size:18px;color:#C9D1DA}
 .box{background:#fff;border-radius:14px;padding:16px;margin:0 0 14px;box-shadow:0 0 0 1px var(--line)}
 .box p{margin:0 0 12px;font-size:16px;line-height:1.5;font-weight:700}
 .err{color:#C62828;font-size:14px;margin:10px 0}
@@ -48,8 +48,9 @@ main{max-width:480px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-i
   </div>
 
   <div id="pick" hidden>
-    <p class="lead">お客さまに渡す札の番号を選んでください</p>
-    <div class="cards" id="cards"></div>
+    <p class="lead">この組のリストバンドの番号を、全員分入れてください</p>
+    <div class="add"><input id="num" class="pw" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="例 18" autocomplete="off"><button class="big" id="bAdd">足す</button></div>
+    <div class="chips" id="chips"></div>
     <div class="box" id="ask" hidden>
       <p id="askT"></p>
       <button class="big red" id="bRep">置き換える</button>
@@ -64,7 +65,7 @@ main{max-width:480px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-i
   </div>
 
   <div id="done" hidden>
-    <p class="ok">札 <b id="dN"></b> に上げました。<br>1階のタブレットで <b id="dN2"></b> を押してください</p>
+    <p class="ok"><b id="dN"></b> の写真を上げました。<br>1階のタブレットで、どれか1つの番号を入れてください</p>
     <img class="pv" id="pv" alt="">
     <button class="big" id="bAgain">続けて上げる</button>
   </div>

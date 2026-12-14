@@ -13,12 +13,12 @@
   async function tplImgs(full){ if(JFSam.TPL[S.d].none) return { img:null, front:null }; /* なし：テンプレートの絵は使わない */ var k=(JFSam.TPL[S.d].src||S.d)+'_'+S.c; /* F・G は c・d の字を借りる */ return { img: await img('tpl/'+(full?'full_':'pv_')+k+'.png'), front: S.d==='b' ? await img('tpl/'+(full?'fr_b_':'frpv_b_')+S.c+'.png') : null }; }
   function opt(t){ return { d:S.d, img:t.img, front:t.front, filter:S.filter, pos:S.pos, size:S.size, adj:S.adj }; }
   var $ = function(id){ return document.getElementById(id); };
-  function show(n){ ['s1','s2','s3'].forEach(function(id,i){ $(id).classList.toggle('on', i===n-1); }); $('st').textContent = n+' / 3'; $('back').hidden = n===1; window.scrollTo(0,0); S.step=n; if(n===1) setTimeout(function(){ if(typeof kList==='function') kList(); },0);
+  function show(n){ ['s1','s2','s3'].forEach(function(id,i){ $(id).classList.toggle('on', i===n-1); }); $('st').textContent = n+' / 3'; $('back').hidden = n===1; window.scrollTo(0,0); S.step=n; if(n===1) setTimeout(function(){ if(typeof numShow==='function') numShow(); },0);
     document.body.classList.toggle('s2', n===2); if(n!==2){ sheet(null); $('menu').hidden=true; } else { fit(); requestAnimationFrame(fit); } }
   $('back').onclick = function(){ show(Math.max(1,(S.step||1)-1)); };
   $('bShot').onclick = function(){ $('fShot').click(); };
   $('bPick').onclick = function(){ $('fPick').click(); };
-  $('fShot').onchange = $('fPick').onchange = function(e){ var f=e.target.files[0]; e.target.value=''; if(f){ CARD=null; kOpen=true; [].forEach.call($('cards').children,function(x){ x.disabled=true; }); Promise.resolve(run(f)).then(null,function(){}).then(function(){ kOpen=false; if((S.step||1)===1) kList(); }); } };
+  $('fShot').onchange = $('fPick').onchange = function(e){ var f=e.target.files[0]; e.target.value=''; if(f){ CARD=null; kOpen=true; numShow(); Promise.resolve(run(f)).then(null,function(){}).then(function(){ kOpen=false; numShow(); }); } };
 
   // 進み具合（全アプリ共通の JF.load：画面の上の棒＋札「切り抜いています 45%」）。％は本当に進んだ量（切り抜きは段と行の数から）
   //   待ちが長い時（2秒を過ぎて、残りが 3 秒より長い見込み）は「あと約◯秒」も出す
@@ -360,31 +360,27 @@
     if(navigator.canShare && navigator.canShare({ files:[file] })){ try{ await navigator.share({ files:[file] }); }catch(e){ if(!(e && e.name==='AbortError')) dl(); } }
     else dl();
   };
-  // 札の番号：2階のスマホで上げた写真（kumo.js）。5秒ごとに見直す
-  var K=window.JFKumo, CARD=null, kBusy=false, kOpen=false; // kOpen＝写真を読んでいる間は札を並べ直さない（2回押せないように）
-  var swept=false;
-  function kShow(){ var on=!!(K && K.isIn()); $('kOut').hidden=on; $('kOn').hidden=!on; if(on){ kList(); if(!swept){ swept=true; K.sweep().catch(function(){ swept=false; }); } } }
-  async function kList(){ if(kBusy || kOpen || (S.step||1)!==1 || !K || !K.isIn()) return; kBusy=true;
-    try{ var m=await K.cards(), h='';
-      for(var n=1;n<=4;n++){ var c=m[n]; h+='<button class="cd'+(c?' has':'')+'" data-n="'+n+'"'+(c?' data-name="'+c.name+'"':' disabled')+'><b>'+n+'</b><span>'+(c?'写真あり・'+K.ago(c.at):'空き')+'</span></button>'; }
-      $('cards').innerHTML=h; if($('err').dataset.k){ $('err').hidden=true; delete $('err').dataset.k; } }
-    catch(e){ if(!K.isIn()) kShow(); else { $('err').textContent=e.message; $('err').dataset.k='1'; $('err').hidden=false; } }
-    finally{ kBusy=false; } }
-  setInterval(function(){ if(!document.hidden) kList(); },5000);
-  document.addEventListener('visibilitychange',function(){ if(!document.hidden) kList(); });
+  // リストバンドの番号：2階のスマホで、組の番号を全員分つけて上げた写真（kumo.js）。どの番号を入れても同じ写真が開く
+  var K=window.JFKumo, CARD=null, kOpen=false, NUMV='', swept=false; // kOpen＝写真を読んでいる間は押せない（2回開かないように）
+  function kShow(){ var on=!!(K && K.isIn()); $('kOut').hidden=on; $('kOn').hidden=!on; numShow(); if(on && !swept){ swept=true; K.sweep().catch(function(){ swept=false; }); } }
+  function numShow(){ $('numv').textContent=NUMV||'—'; $('numv').classList.toggle('empty',!NUMV); [].forEach.call($('pad').children,function(b){ b.disabled=kOpen || (b.dataset.k==='go' && !NUMV); }); }
+  async function kOpenNum(){ if(!NUMV || kOpen) return; kOpen=true; numShow(); $('err').hidden=true;
+    try{ var g=await K.find(NUMV);
+      if(!g) throw new Error(NUMV+' の写真はまだありません。番号と、2階で上げたかを確かめてください');
+      var blob=await K.get(g.name); CARD=g.name; NUMV=''; await run(new File([blob],'g.jpg',{ type:'image/jpeg' })); }
+    catch(e){ $('err').textContent=e.message; $('err').hidden=false; if(!K.isIn()) kShow(); }
+    kOpen=false; numShow(); }
+  $('pad').onclick=function(e){ var b=e.target.closest('button'); if(!b || b.disabled) return; var k=b.dataset.k;
+    if(k==='go'){ kOpenNum(); return; }
+    if(k==='del') NUMV=NUMV.slice(0,-1); else if(NUMV.length<5) NUMV=(NUMV+k).replace(/^0+/,'');
+    $('err').hidden=true; numShow(); };
   $('kIn').onclick=async function(){ var pw=$('kPw').value; if(!pw) return; $('kIn').disabled=true; $('kErr').hidden=true;
     try{ await K.signIn(pw); $('kPw').value=''; kShow(); }
     catch(e){ $('kErr').textContent=e.message; $('kErr').hidden=false; }
     finally{ $('kIn').disabled=false; } };
   $('kPw').onkeydown=function(e){ if(e.key==='Enter') $('kIn').click(); };
-  $('cards').onclick=async function(e){ var b=e.target.closest('.cd'); if(!b || b.disabled) return;
-    [].forEach.call($('cards').children,function(x){ x.disabled=true; }); $('err').hidden=true; kOpen=true;
-    try{ var blob=await K.get(b.dataset.name); CARD=b.dataset.name; await run(new File([blob],'card'+b.dataset.n+'.jpg',{ type:'image/jpeg' })); }
-    catch(e2){ $('err').textContent=e2.message; $('err').hidden=false; }
-    kOpen=false; if((S.step||1)===1) kList(); };
-  // 館内案内アプリの［デザインする］から来た時だけ［館内案内にもどる］を出す（?from=kiosk）
   $('home').hidden = new URLSearchParams(location.search).get('from')!=='kiosk';
-  $('bNext').onclick=function(){ if(CARD){ var nm=CARD; CARD=null; K.done(nm).then(kList,function(e){ $('err').textContent='前のお客さまの写真を「終わり」にできませんでした（'+e.message+'）'; $('err').hidden=false; }); }
+  $('bNext').onclick=function(){ if(CARD){ var nm=CARD; CARD=null; K.done(nm).then(null,function(e){ $('err').textContent='前のお客さまの写真を「終わり」にできませんでした（'+e.message+'）'; $('err').hidden=false; }); }
     ER=null; S.sel=null; $('itC').disabled=false; $('pvw').classList.remove('erase'); moveReset(); S.cut=null; S.final=null; S.d='a'; S.c='red'; mark('cc','c'); show(1); };
 
   // 試験用（見本だけ）：o = { d, c, filter, pos, size, full } の仕上げを PNG で返す（pos・size を省くとデザインの初めの値）

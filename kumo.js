@@ -1,6 +1,6 @@
 /* 2階のスマホで上げた写真を、1階のタブレットで開くための置き場（Supabase 東京・シフトアプリと同じプロジェクト）。
    置き場の名前 samurai-raw は「誰でも見られる」にしていない。施設の合言葉でつないだ端末だけが読める・書ける。
-   札の番号ごとに raw/c{番号}_{時刻}.jpg。タブレットで［次のお客さまへ］を押すか、スマホで置き換えると done/ へ移す（消さない）。
+   組ごとに raw/{時刻}_{リストバンドの番号を-でつなぐ}.jpg（例 raw/1797..._18-19.jpg）。どの番号でも同じ写真が開く。タブレットで［次のお客さまへ］を押すか、スマホで置き換えると done/ へ移す（消さない）。
    上げてから2週間たった写真は消す（12/14 運営「2週間」）。消すのはタブレットが開いた時（sweep）。 */
 (function(){
   'use strict';
@@ -29,15 +29,17 @@
     if(!r.ok){ var t=await r.text().catch(function(){ return ''; }); throw new Error('置き場でうまくいきませんでした（'+r.status+'）'+(t?' '+t.slice(0,80):'')); }
     return r;
   }
-  // 札ごとの、まだ終わっていない一番新しい写真 { 1:{name,at}, 2:… }
-  async function cards(){
-    var r=await call('object/list/'+B,{ method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ prefix:'raw/', limit:1000, sortBy:{ column:'name', order:'asc' } }) });
-    var a=await r.json(), m={};
-    a.forEach(function(o){ var x=/^c([1-9])_(\d+)\.jpg$/.exec(o.name); if(!x) return; var n=+x[1], t=+x[2]; if(!m[n]||m[n].at<t) m[n]={ name:'raw/'+o.name, at:t }; });
-    return m;
+  function parse(n){ var x=/^(\d+)_(\d+(?:-\d+)*)\.jpg$/.exec(n); return x?{ at:+x[1], nums:x[2].split('-') }:null; }
+  // まだ終わっていない組の一覧 [{ name, at, nums:['18','19'] }]（新しい順）
+  async function groups(){
+    var r=await call('object/list/'+B,{ method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ prefix:'raw/', limit:1000 }) });
+    var a=[]; (await r.json()).forEach(function(o){ var g=parse(o.name); if(g){ g.name='raw/'+o.name; a.push(g); } });
+    return a.sort(function(x,y){ return y.at-x.at; });
   }
-  async function put(n,blob){
-    var name='raw/c'+n+'_'+Date.now()+'.jpg';
+  // その番号が入っている、一番新しい組（無ければ null）
+  async function find(num){ num=String(+num); var a=await groups(); for(var i=0;i<a.length;i++) if(a[i].nums.indexOf(num)>=0) return a[i]; return null; }
+  async function put(nums,blob){
+    var name='raw/'+Date.now()+'_'+nums.map(function(n){ return String(+n); }).join('-')+'.jpg';
     await call('object/'+B+'/'+name,{ method:'POST', headers:{ 'Content-Type':'image/jpeg', 'x-upsert':'false' }, body:blob });
     return name;
   }
@@ -53,7 +55,7 @@
     var old=[];
     for(var i=0;i<2;i++){ var pre=['raw/','done/'][i];
       var r=await call('object/list/'+B,{ method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ prefix:pre, limit:1000 }) });
-      (await r.json()).forEach(function(o){ var x=/^c[1-9]_(\d+)\.jpg$/.exec(o.name); if(x && Date.now()-(+x[1])>KEEP) old.push(pre+o.name); }); }
+      (await r.json()).forEach(function(o){ var x=/^c[1-9]_(\d+)\.jpg$/.exec(o.name)||/^(\d+)_[\d-]+\.jpg$/.exec(o.name); if(x && Date.now()-(+x[1])>KEEP) old.push(pre+o.name); }); }
     if(old.length) await call('object/'+B,{ method:'DELETE', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ prefixes:old }) });
     return old.length;
   }
@@ -62,7 +64,7 @@
     isIn:function(){ return !!sess; },
     signIn:function(pw){ return auth('password',{ email:EMAIL, password:pw }); },
     signOut:function(){ sess=null; save(null); },
-    cards:cards, put:put, get:get, done:done,
+    groups:groups, find:find, put:put, get:get, done:done,
     ago:function(t){ var m=Math.round((Date.now()-t)/60000); return m<1?'いま':m<60?m+'分前':m<1440?Math.floor(m/60)+'時間前':Math.floor(m/1440)+'日前'; }
   };
 })();

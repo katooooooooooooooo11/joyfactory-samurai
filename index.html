@@ -106,13 +106,13 @@ body.s2 main{overflow:hidden;max-width:480px;padding:0;height:calc(100vh - 52px)
 .mini{display:block;width:112px;aspect-ratio:7/8;margin:0 auto 6px;border-radius:6px}
 .ph{margin:16px auto 6px;width:62%}
 .ph canvas{display:block;width:100%;height:auto;border-radius:10px}
-.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-body.tab .cards{grid-template-columns:repeat(4,minmax(0,1fr))}
-.cd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:120px;border-radius:14px;border:2px solid var(--ac);background:#fff;color:var(--ink);font:inherit;cursor:pointer}
-.cd b{font-size:44px;line-height:1}
-.cd span{font-size:14px;color:var(--ink2);white-space:nowrap}
-.cd.has{background:var(--ac);color:#fff}.cd.has span{color:#C9D1DA}
-.cd:disabled{border-color:var(--line);color:#B0B6BE;cursor:default}
+body.tab .numv{display:flex;align-items:center;justify-content:center;height:76px;margin:0 0 12px;border-radius:14px;background:#fff;border:2px solid var(--ac);font-size:42px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.numv.empty{color:#B0B6BE;border-color:var(--line)}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pad button{height:64px;padding:0;border-radius:12px;border:1px solid var(--acl);background:#fff;color:var(--ink);font:inherit;font-size:28px;font-weight:700;cursor:pointer}
+.pad button:disabled{opacity:.4;cursor:default}
+.pad .del{font-size:17px;color:var(--act)}
+.pad .go{border:0;background:var(--red);color:#fff;font-size:20px}
 .alt{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .pw{display:block;width:100%;min-height:52px;padding:0 14px;margin:0 0 10px;border:1px solid var(--acl);border-radius:12px;font:inherit;font-size:17px;background:#fff;color:var(--ink)}
 .home{display:block;text-align:center;margin:14px 0 0;min-height:44px;line-height:44px;color:var(--act);font-size:15px;font-weight:700;text-decoration:none}
@@ -161,8 +161,9 @@ body.tab #hMov{display:none}
       <p class="err" id="kErr" hidden></p>
     </div>
     <div id="kOn" hidden>
-      <p class="lead">札の番号を押してください</p>
-      <div class="cards" id="cards"></div>
+      <p class="lead">リストバンドの番号を入れてください</p>
+      <div class="numv empty" id="numv">—</div>
+      <div class="pad" id="pad"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="del" class="del" aria-label="1文字消す">消す</button><button data-k="0">0</button><button data-k="go" class="go">開く</button></div>
     </div>
     <div class="alt">
     <button class="big sec" id="bShot"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>この端末で撮る</button>
