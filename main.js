@@ -499,7 +499,7 @@
   };
   // 12/16 台帳10番：できあがりを置き場（final/）に上げ、2週間の期限つきリンクを QR にして左に出す。画面は先に出し、QR は後から（待たせない）
   //   置き場につないでいない端末（合言葉なし）は QR を出さない（今までどおり［保存する］だけ）
-  var QRN=0, QR_ON=false;   // 2026-12-18 ドライブの QR は「リンクを知っている人は誰でも・期限なし」になるため、運営の決めまで切る（入れる時は true）
+  var QRN=0, QR_ON=true;   // 2026-12-18 運営「QRいいよ」：リンクを知っている人は見られる・期限なし・2週間で写真を消すと使えなくなる。切る時は false
   async function qrMake(blob){ var my=++QRN, side=$('qrSide'); if(!QR_ON || !(K && K.isIn())){ side.hidden=true; return; }
     side.hidden=false; $('qrWait').hidden=false; $('qrWait').textContent='QR を作っています…'; var x=$('qrc').getContext('2d'); x.clearRect(0,0,448,448);
     try{ var key=''; if(CARD){ var m=/^raw\/\d+_([a-z0-9-]+)\.jpg$/.exec(CARD); key=m?m[1]:''; }
