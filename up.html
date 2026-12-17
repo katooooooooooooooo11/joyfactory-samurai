@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- 12/14 2階のスタッフのスマホで撮った侍の写真を、札の番号をつけて置き場に上げる。1階のタブレットで同じ番号を押すと開く -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://mqiekzblsscucxgstcov.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://mqiekzblsscucxgstcov.supabase.co https://www.googleapis.com https://lighthearted-frangipane-05ee5a.netlify.app; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>侍の写真を上げる</title>
 <style>
 :root{--bg:#F1F2F6;--ink:#1A1D22;--ink2:#5F6873;--ac:#121820;--act:#22405C;--acl:#B8C2CF;--line:#DADDE3;--red:#D7141E}
@@ -35,6 +35,17 @@ main{max-width:480px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-i
 .ok b{font-size:24px}
 .pv{display:block;max-width:100%;max-height:46vh;margin:0 auto 14px;border-radius:10px}
 .st{font-size:15px;color:var(--ink2);text-align:center;margin:12px 0}
+/* 12/14 緑の物が消えた時の知らせ（上げる前にこのスマホで確かめる・タブレットの見本と同じ部品と見た目）。消えた所は赤くゆっくり明るさが変わる */
+.chk{background-color:#E4E7EB;background-image:linear-gradient(45deg,#C9CED5 25%,transparent 25%,transparent 75%,#C9CED5 75%),linear-gradient(45deg,#C9CED5 25%,transparent 25%,transparent 75%,#C9CED5 75%);background-size:16px 16px;background-position:0 0,8px 8px}
+.ph{position:relative;width:100%}
+.ph canvas{display:block;width:100%;height:auto;border-radius:10px}
+.ph canvas+canvas{position:absolute;inset:0;height:100%;animation:lostGlow 2.4s ease-in-out infinite alternate}
+@keyframes lostGlow{from{opacity:.35}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ph canvas+canvas{animation:none;opacity:.8}}
+.qrt{text-align:center;margin:14px 0 2px;font-size:20px;font-weight:700;line-height:1.3}
+.qrj{text-align:center;font-size:14px;color:var(--ink2);margin:0 0 16px}
+.home{display:block;width:100%;margin:14px 0 0;min-height:44px;border:0;background:none;color:var(--act);font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.pw.sec{-webkit-text-security:disc}
 </style>
 </head>
 <body>
@@ -42,7 +53,7 @@ main{max-width:480px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-i
 <main>
   <div id="out" hidden>
     <p class="lead">このスマホを置き場につなぎます（初めの1回だけ）</p>
-    <input type="password" id="pw" class="pw" placeholder="施設の合言葉" autocomplete="current-password">
+    <input type="text" id="pw" class="pw sec" placeholder="施設の合言葉" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     <button class="big" id="bIn">つなぐ</button>
     <p class="err" id="inErr" hidden></p>
   </div>
@@ -53,24 +64,40 @@ main{max-width:480px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-i
     <div class="chips" id="chips"></div>
     <div class="box" id="ask" hidden>
       <p id="askT"></p>
-      <button class="big red" id="bRep">置き換える</button>
+      <button class="big" id="bJoin">同じ組なので足す</button>
+      <button class="big red" id="bRep">前の写真と置き換える</button>
       <button class="big sec" id="bNo">やめる</button>
     </div>
     <button class="big" id="bShot" disabled><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>写真を撮る</button>
     <button class="big sec" id="bPick" disabled><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4"/></svg>撮った写真から選ぶ</button>
     <input type="file" id="fShot" accept="image/*" capture="environment" hidden>
-    <input type="file" id="fPick" accept="image/*" hidden>
+    <input type="file" id="fPick" accept="image/*" multiple hidden>
     <p class="st" id="st" hidden></p>
     <p class="err" id="err" hidden></p>
+  </div>
+
+  <!-- 12/14 緑の物が消えた時だけ（上げる前）：切り抜いた絵の上で消えた所を赤く光らせる。止めない（このまま進めば今まで通り上げる） -->
+  <div id="lost" hidden>
+    <div class="ph"><canvas id="lsc" class="chk"></canvas><canvas id="lsm"></canvas></div>
+    <p class="qrt">緑の物が消えています</p>
+    <p class="qrj">緑の物を下ろして、もう一度撮ってください</p>
+    <button class="big" id="bRe">撮り直す</button>
+    <button class="home" id="bGo">このまま進む ›</button>
   </div>
 
   <div id="done" hidden>
     <p class="ok"><b id="dN"></b> の写真を上げました。<br>1階のタブレットで、どれか1つの番号を入れてください</p>
     <img class="pv" id="pv" alt="">
-    <button class="big" id="bAgain">続けて上げる</button>
+    <p class="st" id="maxT" hidden></p>
+    <button class="big" id="bMore">同じ組でもう1枚上げる</button>
+    <button class="big sec" id="bAgain">次の組へ</button>
   </div>
 </main>
+<script src="jfload.js"></script>
+<script src="kirinuki.js"></script>
+<script src="kieta.js"></script>
 <script src="kumo.js"></script>
 <script src="up.js"></script>
+<!-- AI（ai_load.mjs）は、つないだ後に up.js が読む -->
 </body>
 </html>
