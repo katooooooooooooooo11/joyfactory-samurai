@@ -104,6 +104,31 @@
   }
   async function del(name){ var id=await idOf(name); await gcall(DRV+'/drive/v3/files/'+encodeURIComponent(id),{ method:'DELETE' }); delete IDS[name]; }
 
+  // 12/18 会社のPCの切り抜き（PC の係 F1_受け渡し\pc_worker.py）。受け渡しはドライブの印だけ（Supabase を使わない＝出口を増やさない）
+  //   raw の写真の印（appProperties）：jfst ''＝まだ／'pc'＝PC が切っている／'cut'＝切った（jfcut＝pv/ の透明 PNG の番号）／'fail'＝切れなかった
+  //   PC が動いているかは親フォルダの印 jfpc（最後に動いた時刻）。PC_ON 秒より古ければ「PC は止まっている」→ 待たずにタブレットで切る
+  var PC_ON=90000;
+  async function pcState(name){
+    var id=await idOf(name), d=await drive(), u=DRV+'/drive/v3/files/';
+    var j=await (await gcall(u+encodeURIComponent(id)+'?fields=id,appProperties',{ nf:'置き場に写真がありません' })).json();
+    var r=d.f.root ? await (await gcall(u+encodeURIComponent(d.f.root)+'?fields=appProperties')).json() : {};
+    var p=j.appProperties||{}, beat=+((r.appProperties||{}).jfpc)||0;
+    return { st:p.jfst||'', cut:p.jfst==='cut'?(p.jfcut||''):'', until:+p.jfu||0, pcOn:Date.now()-beat<PC_ON };
+  }
+  // PC の切り抜き（透明 PNG の Blob）を返す。無い時は null（タブレットで切る）。止めずに導く：
+  //   切ってある → すぐ返す／PC が止まっている・切れなかった → すぐ null／PC が動いていて、まだ・切っている途中 → o.wait ミリ秒まで待つ
+  async function pcCut(name,o){
+    o=o||{}; var wait=o.wait==null?45000:o.wait, every=o.every||2000, t0=Date.now();
+    for(;;){
+      var s=await pcState(name);
+      if(s.cut){ var r=await gcall(DRV+'/drive/v3/files/'+encodeURIComponent(s.cut)+'?alt=media',{ nf:'切り抜きが見つかりません' }); return r.blob(); }
+      if(!s.pcOn || s.st==='fail') return null;
+      var el=Date.now()-t0; if(el+every>wait) return null;
+      if(o.onWait) o.onWait(el,s.st);
+      await new Promise(function(ok){ setTimeout(ok,every); });
+    }
+  }
+
   // 12/15 番号の鍵：バンドの数字（'007'→'7'）か、QR で読んだお客さまの番号（'u2817'・qrband.js）。ファイル名に使える英小文字と数字だけ。使えない物は ''
   function norm(k){ var s=String(k==null?'':k).trim().toLowerCase(); if(/^\d+$/.test(s)) return String(+s); var x=/^([a-z])(\d+)$/.exec(s); return x?x[1]+String(+x[2]):''; }
   function parse(n){ var x=/^(\d+)_([a-z0-9]+(?:-[a-z0-9]+)*)\.jpg$/.exec(n); return x?{ at:+x[1], nums:x[2].split('-') }:null; }
@@ -158,7 +183,7 @@
     signOut:function(){ sess=null; save(null); DT=null; IDS={}; },
     putFinal:putFinal, sign:sign, LINK_SEC:LINK_SEC,
     norm:norm, groups:groups, find:find, findAll:findAll, put:put, get:get, done:done, keyPart:keyPart, names:names,
-    list:list, putTo:putTo, del:del,
+    list:list, putTo:putTo, del:del, pcState:pcState, pcCut:pcCut, PC_ON:PC_ON,
     ago:function(t){ var m=Math.round((Date.now()-t)/60000); return m<1?'いま':m<60?m+'分前':m<1440?Math.floor(m/60)+'時間前':Math.floor(m/1440)+'日前'; }
   };
 })();

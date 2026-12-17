@@ -63,7 +63,22 @@
     var pw=$('lsc').parentNode.clientWidth||352; JFLost.draw($('lsc'), $('lsm'), rgba, L, pw/Math.max(160, innerHeight-330)); }
   $('bRe').onclick=function(){ lostHide(); show(1); };
   $('bGo').onclick=function(){ lostHide(); show(2); };
-  async function run(file){
+  // 12/18 会社のパソコンが切った物（透明 PNG）があれば、それを使う。無い・PC が止まっている・待ちすぎた時は null（今まで通りこの端末で切る＝止めない）
+  //   PC が動いていて切っている途中なら PC_WAIT まで待つ（棒に「会社のパソコンで切り抜いています」）。【仮置き】45秒
+  var PC_WAIT=45000;
+  async function pcCutImg(name, img, W, a, b){
+    if(!name || !(K && K.isIn && K.isIn() && K.pcCut)) return null;
+    var t0=performance.now();
+    try{
+      var bl=await K.pcCut(name,{ wait:PC_WAIT, onWait:function(ms){ W.set(a+(b-a)*Math.min(0.95,ms/PC_WAIT),'会社のパソコンで切り抜いています'); } });
+      if(!bl) return null;
+      var bmp=await createImageBitmap(bl), c=document.createElement('canvas'); c.width=img.width; c.height=img.height;   // 元と同じ大きさにそろえる
+      var x=c.getContext('2d',{ willReadFrequently:true }); x.drawImage(bmp,0,0,c.width,c.height); if(bmp.close) bmp.close();
+      var ms=Math.round(performance.now()-t0);
+      return { rgba:x.getImageData(0,0,c.width,c.height), info:{ ms:ms, tm:{ pc:ms }, pc:true } };
+    }catch(e){ tm('会社のパソコンの切り抜きを使えませんでした（'+(e&&e.message||e)+'）'); return null; }
+  }
+  async function run(file, name){
     lostHide(); $('err').hidden=true; var t0=performance.now(), W=waiter(); ['bShot','bPick'].forEach(function(id){ $(id).disabled=true; });
     try{
       // 段の割り振り：写真を読む 0〜5%・切り抜き 5〜85%・仕上げの用意 85〜100%
@@ -78,7 +93,7 @@
         else { try{ var ta=performance.now(); person=await JFAI.person(img); aiMs=Math.round(performance.now()-ta); }catch(e){ person=null; aiWhy='AI が動かなかった：'+(e&&e.message||e); } } }
       W.set(0.12,'切り抜いています'); await frame();
       S.inImg = img; window.__prog=[];
-      var r = await JFKey.cutAsync(img, person?{ person:person }:null, function(f){ W.set(0.12+0.73*f,'切り抜いています',true); window.__prog.push(Math.round(f*100)); });
+      var r = await pcCutImg(name, img, W, 0.12, 0.85) || await JFKey.cutAsync(img, person?{ person:person }:null, function(f){ W.set(0.12+0.73*f,'切り抜いています',true); window.__prog.push(Math.round(f*100)); });
       // 12/14 緑の物が消えたか（kieta.js）。AI が使えない時は判定しない（人の所が分からないため）
       var lost = person && window.JFLost ? JFLost.check(img, r.rgba.data, person.P) : null;
       S.ex=[]; S.cut = { rgba:r.rgba, info:r.info, faces: person && person.F ? faces(person.F, r.rgba) : [] }; S.cut.bbox = JFSam.bbox(r.rgba); eraseSetup();
@@ -88,8 +103,8 @@
       S.filter='plane'; setTpl(S.d);
       designs(); await thumbs(function(k,nn){ W.set(0.85+0.13*k/nn,'仕上げを用意しています'); });
       await paint(); W.set(1,'仕上げを用意しています'); if(lost && lost.bad) lostShow(r.rgba, lost); else show(2); var finMs=Math.round(performance.now()-tf);
-      window.__done = { faces:S.cut.faces, tm:{ dec:decMs, ai:aiMs, cut:r.info.tm, fin:finMs, all:Math.round(performance.now()-t0) }, ms:S.ms, cutMs:S.cutMs, w:img.width, h:img.height, gpu:r.info.gpu, gpuErr:r.info.gpuErr, ai:!!person, aiWhy:aiWhy, aiMs:aiMs, aiPx:r.info.aiPx, bladePx:r.info.bladePx, foldPx:r.info.foldPx, floorPx:r.info.floorPx, bgOff:r.info.bgOff, aiCut:r.info.ai, aiPer:person?Math.round(1000*person.P.reduce(function(t,v){return t+(v>0.5?1:0);},0)/person.P.length)/10:0, aiPrepMs:window.JFAI?JFAI.state.ms:0, aiRemade:window.JFAI?JFAI.state.remade:0, lost:lost?{ score:lost.score, bad:lost.bad, ms:lost.ms }:null };
-      tm(img.width+'x'+img.height+' 読む＋切り抜き '+(S.ms/1000).toFixed(2)+'秒');
+      window.__done = { faces:S.cut.faces, tm:{ dec:decMs, ai:aiMs, cut:r.info.tm, fin:finMs, all:Math.round(performance.now()-t0) }, ms:S.ms, cutMs:S.cutMs, w:img.width, h:img.height, gpu:r.info.gpu, gpuErr:r.info.gpuErr, ai:!!person, aiWhy:aiWhy, aiMs:aiMs, aiPx:r.info.aiPx, bladePx:r.info.bladePx, foldPx:r.info.foldPx, floorPx:r.info.floorPx, bgOff:r.info.bgOff, aiCut:r.info.ai, aiPer:person?Math.round(1000*person.P.reduce(function(t,v){return t+(v>0.5?1:0);},0)/person.P.length)/10:0, aiPrepMs:window.JFAI?JFAI.state.ms:0, aiRemade:window.JFAI?JFAI.state.remade:0, pc:!!r.info.pc, lost:lost?{ score:lost.score, bad:lost.bad, ms:lost.ms }:null };
+      tm(img.width+'x'+img.height+' 読む＋切り抜き '+(S.ms/1000).toFixed(2)+'秒'+(r.info.pc?'（会社のパソコンの切り抜き）':''));
       tm(person ? 'AI を使った（人の形 '+aiMs+'ms・ふさいだ画素 '+r.info.aiPx+'）' : 'AI を使わなかった（'+aiWhy+'）');
       tm(r.info.gpu ? 'WebGL を使った（'+r.info.gpuName+'）' : 'WebGL を使わなかった（'+(r.info.gpuErr||'理由不明')+'）');
     }catch(e){ $('err').hidden=false; $('err').textContent='写真を読めませんでした。もう一度撮ってください（'+(e&&e.message||e)+'）'; window.__done={error:String(e)}; tm('失敗：'+(e&&e.message||e)); }
@@ -458,7 +473,7 @@
     try{ W.set(0.02,'写真を読んでいます'); await frame(); var img=await decode(file), person=null;
       if(window.JFAI && await JFAI.ready){ W.set(0.08,'AI で人の形を見ています'); await frame(); try{ person=await JFAI.person(img); }catch(e){ person=null; } }
       W.set(0.15,'切り抜いています'); await frame();
-      var r=await JFKey.cutAsync(img, person?{ person:person }:null, function(f){ W.set(0.15+0.8*f,'切り抜いています',true); });
+      var r=await pcCutImg(name, img, W, 0.15, 0.95) || await JFKey.cutAsync(img, person?{ person:person }:null, function(f){ W.set(0.15+0.8*f,'切り抜いています',true); });
       var cut={ rgba:r.rgba, info:r.info, faces: person && person.F ? faces(person.F, r.rgba) : [] }; cut.bbox=JFSam.bbox(r.rgba);
       var id=''; for(var k=1;k<=9;k++) if(!exGet(String(k))){ id=String(k); break; }
       histPush(); S.ex.push({ id:id, cut:cut, name:name }); S.adj[id]=exAdj0(S.ex.length-1); clampAdj(id,S.adj[id]);
@@ -545,7 +560,7 @@
     kOpen=false; numShow(); }
   // 12/15 運営「1つのバーコードで複数写真を上げたい」：その番号の写真が2枚以上なら、並べて1枚選ぶ。終えたら残りをまた出す
   var PICKNUM='';
-  async function kOpenOne(name){ var blob=await K.get(name); CARD=name; await run(new File([blob],'g.jpg',{ type:'image/jpeg' })); }
+  async function kOpenOne(name){ var blob=await K.get(name); CARD=name; await run(new File([blob],'g.jpg',{ type:'image/jpeg' }), name); }
   async function kPickShow(all,after){
     $('kPickT').textContent=after ? 'この組の写真が、あと '+all.length+' 枚あります。次にデザインする写真を選んでください' : 'この組の写真が '+all.length+' 枚あります。デザインする写真を選んでください';
     var G=$('kPickG'); G.innerHTML=''; $('kPick').hidden=false;
