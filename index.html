@@ -140,6 +140,7 @@ body.tab .numv{display:flex;align-items:center;justify-content:center;height:76p
 .finr .big{margin-top:10px}.finr .big:first-of-type{margin-top:0}
 .kobm{margin:8px 0 0;text-align:center;font-size:15px;font-weight:700;line-height:1.4}
 .kobm.kng{color:#C62828}.kobm.kok{color:#1B7F3B}
+.kgo{width:min(480px,100%)}.kgou{margin:0 0 14px;font-size:15px;color:var(--ink2);line-height:1.5;word-break:break-all}.kgou b{color:var(--ink)}a.big{text-decoration:none}
 /* 12/16 台帳11番：レイヤーの目（隠す・出す）・隠した行は薄く・写真を足す */
 .ly.off{opacity:.45}
 .lye{flex:none;width:44px;height:44px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink2)}
@@ -306,7 +307,7 @@ body.tab #hMov{display:none}
     <div class="finr">
       <canvas class="mini chk" id="mn" width="224" height="256"></canvas>
       <button class="big" id="bSave"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 19h14"/></svg>保存する</button>
-      <button class="big sec" id="bKobo">クリエイト工房に送信</button><!-- 12/16 台帳13番 -->
+      <button class="big sec" id="bKobo">クリエイト工房に送る</button><!-- 12/16 台帳13番・12/18 工房の頁で写真を選ぶ形に -->
       <p class="kobm" id="koboMsg" hidden></p>
       <button class="big" id="bNext">次のお客さまへ</button>
       <button class="big sec" id="bFix">仕上げに戻る</button>
@@ -318,6 +319,13 @@ body.tab #hMov{display:none}
   <p class="kpkt" id="kPickT"></p>
   <div class="kpkg" id="kPickG"></div>
   <button class="big sec" id="kPickX">終える</button>
+</div></div>
+<!-- 12/18 台帳13番：工房の QR を読んだ後、開く前に1回だけ聞く（開く先の頭を見せる） -->
+<div class="kpk" id="kGo" hidden role="dialog" aria-modal="true" aria-labelledby="kGoT"><div class="kpkb kgo">
+  <p class="kpkt" id="kGoT">工房の画面で、いま保存した写真を選んでください</p>
+  <p class="kgou">開く先：<b id="kGoU"></b></p>
+  <a class="big" id="kGoOpen" href="#" target="_blank" rel="noopener noreferrer">開く</a>
+  <button class="big sec" id="kGoX">やめる</button>
 </div></div>
 <script src="jfload.js"></script>
 <script src="kirinuki.js"></script>

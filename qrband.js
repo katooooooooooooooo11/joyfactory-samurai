@@ -67,7 +67,8 @@
         if(v.readyState>=2 && v.videoWidth){ var s=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight)), w=Math.round(v.videoWidth*s), h=Math.round(v.videoHeight*s);
           if(c.width!==w||c.height!==h){ c.width=w; c.height=h; }
           x.drawImage(v,0,0,w,h); var r=null; try{ r=window.jsQR(x.getImageData(0,0,w,h).data,w,h,{ inversionAttempts:'attemptBoth' }); }catch(_){}
-          if(r && r.data){ var p=(o.parse||parse)(r.data); if(p){ end(p); return; } e.textContent=BAD; e.hidden=false; } }
+          // 12/18 parse が { bad:言葉 } を返したら、その言葉を出して読み続ける（クリエイト工房の QR）
+          if(r && r.data){ var p=(o.parse||parse)(r.data); if(p && !p.bad){ end(p); return; } e.textContent=(p && p.bad)||BAD; e.hidden=false; } }
         timer=setTimeout(tick,120); }
       var cam=(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1280 }, height:{ ideal:720 } } }) : Promise.reject(new Error('no camera'));
       Promise.all([cam,loadLib()]).then(function(a){ stream=a[0]; if(!alive){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }

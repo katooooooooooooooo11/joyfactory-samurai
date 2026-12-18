@@ -510,7 +510,7 @@
       var m=$('mn').getContext('2d'); m.clearRect(0,0,224,256); m.drawImage(f.canvas,0,0,224,256); }
     catch(e){ W.done(); $('bDone').disabled=false; tm('失敗：'+(e&&e.message||e)); alert('できあがりを作れませんでした（'+(e&&e.message||e)+'）'); return; }
     $('bDone').disabled=false;
-    S.saved=false; koboMsg('',''); show(3); qrMake(f.blob);
+    S.saved=false; koboMsg('',''); koboGo(null); show(3); qrMake(f.blob);
   };
   // 12/16 台帳10番：できあがりを置き場（final/）に上げ、2週間の期限つきリンクを QR にして左に出す。画面は先に出し、QR は後から（待たせない）
   //   置き場につないでいない端末（合言葉なし）は QR を出さない（今までどおり［保存する］だけ）
@@ -524,17 +524,19 @@
       for(var r=0;r<n;r++) for(var c=0;c<n;c++) if(q.isDark(r,c)) x.fillRect(Math.floor((c+m4)*cell),Math.floor((r+m4)*cell),Math.ceil(cell),Math.ceil(cell));
       $('qrWait').hidden=true; window.__qr={ url:url, name:name, modules:n }; }
     catch(e){ if(my!==QRN) return; $('qrWait').textContent='QR を作れませんでした（'+(e&&e.message||e)+'）。［保存する］を使ってください'; window.__qr={ error:String(e&&e.message||e) }; } }
-  // 12/16 台帳13番：クリエイト工房に送る。先に［保存する］でダウンロードが終わっていること（終わる前に押したら注意だけ・勝手にダウンロードはしない）
+  // 12/18 台帳13番：クリエイト工房へ。工房の頁でカメラロールから写真を選んで送る（このタブレットからは送らない）
+  //   先に［保存する］で写真に入れてあること（前に押したら注意だけ・勝手に保存しない）→ 工房の QR を読む → 開く先の頭を見せて［開く］
   function koboMsg(t,k){ var m=$('koboMsg'); m.textContent=t; m.className='kobm'+(k?' '+k:''); m.hidden=!t; }
+  function koboGo(t){ $('kGoU').textContent=t?t.head:''; $('kGoOpen').href=t?t.url:'#'; $('kGo').hidden=!t; }
   var KOBO=false;
   $('bKobo').onclick=async function(){ if(KOBO || !S.final) return;
-    if(!S.saved){ koboMsg('先に写真をダウンロードしてください','kng'); return; }
+    if(!S.saved){ koboMsg('先に［保存する］で写真をタブレットに入れてください','kng'); return; }
     if(!window.JFQRBand || !window.JFKobo){ koboMsg('QR を読む部品を読めませんでした','kng'); return; }
-    koboMsg('',''); var t; try{ t=await JFQRBand.scan({ title:'クリエイト工房の QR を読む', parse:JFKobo.parse, alt:'' }); }catch(e){ koboMsg(e.message,'kng'); return; }
-    if(!t) return; KOBO=true; $('bKobo').disabled=true; koboMsg('クリエイト工房に送っています…','');
-    try{ await JFKobo.send(S.final.blob,t); koboMsg('クリエイト工房に送りました','kok'); }
-    catch(e){ koboMsg(e.message+'。もう一度押してください','kng'); }
-    finally{ KOBO=false; $('bKobo').disabled=false; } };
+    koboMsg('',''); KOBO=true; var t;
+    try{ t=await JFQRBand.scan({ title:'クリエイト工房の QR を読む', parse:JFKobo.parse, alt:'' }); }catch(e){ koboMsg(e.message,'kng'); }
+    KOBO=false; if(t && t.url) koboGo(t); };
+  $('kGoOpen').onclick=function(){ setTimeout(function(){ koboGo(null); },0); };   // 開くのはリンクそのもの（新しい画面）
+  $('kGoX').onclick=function(){ koboGo(null); };
   $('bFix').onclick=function(){ show(2); };
   // 保存：iPad は共有の窓（写真に保存・AirDrop）。出せない端末はそのまま落とす
   $('bSave').onclick=async function(){ var f=S.final; if(!f) return;
@@ -589,7 +591,7 @@
 
   $('home').hidden = new URLSearchParams(location.search).get('from')!=='kiosk';
   $('bNext').onclick=function(){ if(CARD){ var nm=CARD, pn=PICKNUM; CARD=null; K.done(nm).then(function(){ if(!pn) return; return K.findAll(pn).then(function(rest){ rest=rest.filter(function(x){ return x.name!==nm; }); if(rest.length) kPickShow(rest,true); else PICKNUM=''; }); },function(e){ $('err').textContent='前のお客さまの写真を「終わり」にできませんでした（'+e.message+'）'; $('err').hidden=false; }); }
-    QRN++; $('qrSide').hidden=true; S.saved=false; S.finalName=S.finalUrl=null; koboMsg('','');
+    QRN++; $('qrSide').hidden=true; S.saved=false; S.finalName=S.finalUrl=null; koboMsg('',''); koboGo(null);
     ER=null; CUTS=[]; brushOff(); vzReset(); S.sel=null; S.ex=[]; $('itC').disabled=false; $('pvw').classList.remove('erase'); moveReset(); S.cut=null; S.final=null; S.d='a'; S.c='red'; mark('cc','c'); show(1); };
 
   // 試験用（見本だけ）：o = { d, c, filter, pos, size, full } の仕上げを PNG で返す（pos・size を省くとデザインの初めの値）
