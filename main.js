@@ -534,7 +534,10 @@
     if(!window.JFQRBand || !window.JFKobo){ koboMsg('QR を読む部品を読めませんでした','kng'); return; }
     koboMsg('',''); KOBO=true; var t;
     try{ t=await JFQRBand.scan({ title:'クリエイト工房の QR を読む', parse:JFKobo.parse, alt:'' }); }catch(e){ koboMsg(e.message,'kng'); }
-    KOBO=false; if(t && t.url) koboGo(t); };
+    KOBO=false; if(!(t && t.url)) return;
+    // 12/18 運営「QR を読むと送るサイトが開くから、そこからアップロードでいい」：読んだらすぐ工房の頁を開く。開けなかった（ポップアップが止められた）時だけ［開く］の窓を出す
+    var w=null; try{ w=window.open(t.url,'_blank'); if(w){ try{ w.opener=null; }catch(e){} } }catch(e){ w=null; }   // 'noopener' を付けると戻り値が必ず null になるので、開いた後に切る
+    if(!w) koboGo(t); else koboMsg('工房の画面で、いま保存した写真を選んで送ってください',''); };
   $('kGoOpen').onclick=function(){ setTimeout(function(){ koboGo(null); },0); };   // 開くのはリンクそのもの（新しい画面）
   $('kGoX').onclick=function(){ koboGo(null); };
   $('bFix').onclick=function(){ show(2); };
