@@ -7,6 +7,7 @@ const st = { seg: null, err: '', ms: 0, lost: false, fs: null, model: null, rema
 const GUIDE = (new URLSearchParams(location.search).get('guide') || '0');
 const BONE = new URLSearchParams(location.search).get('bone') === '1';
 const PCROP = new URLSearchParams(location.search).get('pcrop') === '1';   // 試し：人ごとの箱で切ってから体の点へ
+const TILE = new URLSearchParams(location.search).get('tile') !== '0';   // 12/25 運営「数秒でクオリティ上がるならいいよ」＝初めから入（切る時は tile=0）     // 試し（12/25）：人の形のAIを小さい枠でもかけて、人のすぐ近くだけ足す。付けない時は今まで通り
 const PIN = new URLSearchParams(location.search).get('pin') === '1';       // 試し：人の範囲の外に出た点は使わない
 const DBG = new URLSearchParams(location.search).get('dbg') === '1';       // 試しだけ：体と手の点を記録に出す（顔は出さない）
 const FSEL = new URLSearchParams(location.search).get('fsel') === '1';     // 試し：頭の箱に顔が2つ出たら真ん中に近い方だけ   // 試し：体の点を骨組みとして使う（脚・胴の面・範囲 3）
@@ -35,6 +36,25 @@ async function make() {
   st.lost = false;
   const r = st.seg.segment(new ImageData(64, 64)); (r.confidenceMasks || []).forEach(m => m.close()); // 1回目は遅いので小さな絵で済ませておく
 }
+// 試し（12/25 運営「切り抜き動画作りのやつ、こっちでも使えるか検証したい」）：動画の切り抜きで効いた「枠を分けてかける」。
+//   1回目（写真全体）で人が 0.3 より上の所から 7 画素までの帯だけ、小さい枠（人の高さの 0.6 倍・半分ずつずらす）の答えが高ければ上げる。
+//   45枚：会社のPCのAIと比べた欠け 中央 1.93→0.69%・余計 平均 3.12→3.44%（広く足すと余計が増えるので帯はせまく）
+function tileAdd(img, P) {
+  const w = img.width, h = img.height, t0 = performance.now(), R = 7; let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  const A = new Uint8Array(w * h), B = new Uint8Array(w * h);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (P[i] > 0.3) { A[i] = 1; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return;
+  for (let y = 0; y < h; y++) { let last = -1e9; const r = y * w; for (let x = 0; x < w; x++) { if (A[r + x]) last = x; if (x - last <= R) B[r + x] = 1; } last = 1e9; for (let x = w - 1; x >= 0; x--) { if (A[r + x]) last = x; if (last - x <= R) B[r + x] = 1; } }
+  A.fill(0);
+  for (let x = 0; x < w; x++) { let last = -1e9; for (let y = 0; y < h; y++) { const i = y * w + x; if (B[i]) last = y; if (y - last <= R) A[i] = 1; } last = 1e9; for (let y = h - 1; y >= 0; y--) { const i = y * w + x; if (B[i]) last = y; if (last - y <= R) A[i] = 1; } }
+  const S = Math.max(256, Math.round((y1 - y0) * 0.6)), sp = S >> 1; let nT = 0;
+  for (let ty = Math.max(0, y0 - 20); ty < Math.max(y0 + 1, y1 - sp); ty += sp) for (let tx = Math.max(0, x0 - 20); tx < Math.max(x0 + 1, x1 - sp); tx += sp) {
+    const bx1 = Math.min(w, tx + S), by1 = Math.min(h, ty + S), cw = bx1 - tx, ch = by1 - ty; if (cw < 64 || ch < 64) continue;
+    const r = st.seg.segment(cropImg(img, [tx, ty, bx1, by1])), m = r.confidenceMasks, bg = m[0].getAsFloat32Array();
+    if (bg.length === cw * ch) for (let y = 0; y < ch; y++) for (let x = 0, i = (y + ty) * w + tx, j = y * cw; x < cw; x++, i++, j++) { const v = 1 - bg[j]; if (A[i] && v > P[i]) P[i] = v; }
+    m.forEach(k => k.close()); nT++; }
+  st.tile = { n: nT, ms: Math.round(performance.now() - t0) };
+}
 function run(img) {
   const r = st.seg.segment(img), m = r.confidenceMasks, n = img.width * img.height;
   const bg = m[0].getAsFloat32Array(), ha = m[1].getAsFloat32Array(), bs = m[2].getAsFloat32Array(), fs2 = m[3].getAsFloat32Array();
@@ -42,7 +62,8 @@ function run(img) {
   const P = new Float32Array(n), S = new Float32Array(n), H = new Float32Array(n); let on = 0;
   const F = new Uint8Array(n);
   for (let i = 0; i < n; i++) { P[i] = 1 - bg[i]; S[i] = ha[i] + bs[i] + fs2[i]; H[i] = ha[i]; F[i] = ha[i] + fs2[i] > 0.5 ? 1 : 0; if (P[i] > 0.5) on++; }
-  m.forEach(k => k.close()); return { P, S, H, F, frac: on / n };
+  m.forEach(k => k.close()); if (TILE && on) tileAdd(img, P);
+  return { P, S, H, F, frac: on / n };
 }
 // 範囲 Z：1＝人（首・肩・体・腕・手）、2＝髪。写真と同じ大きさ。点はこの関数の中だけで使って捨てる
 // 頭の候補：AI の髪＋顔の肌（F）の塊ごとに、頭のまわりを四角で切り出す（顔の点の型は近くの大きな顔向けなので、写真全体では小さい顔が出ない）。

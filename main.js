@@ -1,8 +1,9 @@
 (function(){
   'use strict';
   // 切り抜く大きさ（長い辺）。12MP のままは重いので縮める。試しに ?long=2400 のように変えられる（0＝縮めない）
-  var LONG = (function(){ var v=new URLSearchParams(location.search).get('long'); return v===null ? 1600 : (+v || Infinity); })();
-  var S = { cut:null, d:'a', c:'red', filter:'plane', pos:'right', size:'big', adj:null, ex:[] }; // ex：12/16 足した写真の人 [{ id:'1'〜, cut, name }]
+  //   12/18 運営の決め「2400 に上げる」：2階のスマホが上げる長い辺（2400）と同じ＝会社のPCの切り抜き（pv/ の PNG・2400）も縮めずに使う（前は 1600）
+  var LONG = (function(){ var v=new URLSearchParams(location.search).get('long'); return v===null ? 2400 : (+v || Infinity); })();
+  var S = { cut:null, d:'a', c:'red', filter:'plane', pos:'right', size:'big', adj:null, ex:[], tx:[] }; // ex：12/16 足した写真の人 [{ id:'1'〜, cut, name }]
   // 時間を測る時だけ（?t=1）：かかった時間を画面の上に出す
   var TM = new URLSearchParams(location.search).has('t') ? document.createElement('p') : null;
   if (TM) { TM.style.cssText='margin:0;padding:6px 16px;font-size:13px;color:#E4B95A;background:#1B232D'; TM.textContent='長い辺 '+(LONG===Infinity?'縮めない':LONG)+'／画面 '+screen.width+'x'+screen.height+'（'+innerWidth+'x'+innerHeight+'・×'+(devicePixelRatio||1)+'）'; document.querySelector('.bar').after(TM);
@@ -11,8 +12,9 @@
   var IMG = {};  // 読んだテンプレートの絵（同じ物は1回だけ読む）
   function img(src){ return IMG[src] || (IMG[src] = new Promise(function(ok,ng){ var im=new Image(); im.onload=function(){ ok(im); }; im.onerror=function(){ ng(new Error('テンプレートを読めません：'+src)); }; im.src=src; })); }
   async function tplImgs(full){ if(JFSam.TPL[S.d].none) return { img:null, front:null }; /* なし：テンプレートの絵は使わない */ var k=(JFSam.TPL[S.d].src||S.d)+'_'+S.c; /* F・G は c・d の字を借りる */ return { img: await img('tpl/'+(full?'full_':'pv3_')+k+'.png'), front: S.d==='b' ? await img('tpl/'+(full?'fr_b_':'frpv3_b_')+S.c+'.png') : null }; }
-  function opt(t){ return { d:S.d, img:t.img, front:t.front, filter:S.filter, pos:S.pos, size:S.size, adj:S.adj, ex:S.ex, lay:order() }; }
+  function opt(t){ return { d:S.d, img:t.img, front:t.front, filter:S.filter, pos:S.pos, size:S.size, adj:S.adj, ex:S.ex, lay:order(), tx:S.tx }; }
   var $ = function(id){ return document.getElementById(id); };
+  var T = window.JFT ? JFT.t : function(k){ return k; }; // 12/18 5言語（i18n.js）
   var VZ={k:1,x:0,y:0}, ZG=null, BR={on:false,q:null,mode:'e',size:24,z:false}; // 12/16 台帳20番：写真の拡大・消しゴム（下の方で使う）
   function show(n){ ['s1','s2','s3'].forEach(function(id,i){ $(id).classList.toggle('on', i===n-1); }); $('st').textContent = n+' / 3'; $('back').hidden = n===1; window.scrollTo(0,0); S.step=n; if(n===1) setTimeout(function(){ if(typeof numShow==='function') numShow(); },0);
     document.body.classList.toggle('s2', n===2); if(n!==2){ sheet(null); $('menu').hidden=true; vzReset(); brushOff(); } else { fit(); requestAnimationFrame(fit); } }
@@ -23,9 +25,9 @@
 
   // 進み具合（全アプリ共通の JF.load：画面の上の棒＋札「切り抜いています 45%」）。％は本当に進んだ量（切り抜きは段と行の数から）
   //   待ちが長い時（2秒を過ぎて、残りが 3 秒より長い見込み）は「あと約◯秒」も出す
-  function waiter(){ var L=JF.load.start('写真を読んでいます'), t0=performance.now();
+  function waiter(){ var L=JF.load.start(T('wRead')), t0=performance.now();
     return { set:function(f,lab,eta){ var p=Math.max(0,Math.min(1,f)), el=performance.now()-t0, txt=lab;
-        if(eta && el>2000 && p>0.05){ var rem=el*(1-p)/p; if(rem>3000) txt+='（あと約'+Math.ceil(rem/1000)+'秒）'; }
+        if(eta && el>2000 && p>0.05){ var rem=el*(1-p)/p; if(rem>3000) txt+=T('eta',{ s:Math.ceil(rem/1000) }); }
         L.step(Math.round(p*100),100,txt,true); }, done:function(){ L.done(); } }; }
   function frame(){ return new Promise(function(r){ requestAnimationFrame(function(){ setTimeout(r,0); }); }); }
 
@@ -63,14 +65,16 @@
     var pw=$('lsc').parentNode.clientWidth||352; JFLost.draw($('lsc'), $('lsm'), rgba, L, pw/Math.max(160, innerHeight-330)); }
   $('bRe').onclick=function(){ lostHide(); show(1); };
   $('bGo').onclick=function(){ lostHide(); show(2); };
-  // 12/18 会社のパソコンが切った物（透明 PNG）があれば、それを使う。無い・PC が止まっている・待ちすぎた時は null（今まで通りこの端末で切る＝止めない）
-  //   PC が動いていて切っている途中なら PC_WAIT まで待つ（棒に「会社のパソコンで切り抜いています」）。【仮置き】45秒
-  var PC_WAIT=45000;
-  async function pcCutImg(name, img, W, a, b){
+  // 12/18 会社のパソコンが切った物（透明 PNG）があれば、それを使う。無い・PC が止まっている・待ちすぎた時は null（この端末で切る＝止めない）
+  //   12/18 店で見た直し（運営「あらかじめ切り抜いておいて、それを出すだけにしてほしい」・PC は 13:11 に2枚とも切っていたのにタブレットが自分で切った）
+  //   前の形の穴：① 開いてから AI（人の形）を先に回し、そのあとで PC の印を見ていた ② 待ちが 45 秒で、PC の前の1枚を待つ間に切れていた ③ 待ちが切れた時に印を読み直さなかった
+  //   → 組を選んだ時・一覧を出した時に、後ろで「PC の印を先に見る → PC の PNG か、無ければこの端末で切る」を始めておく（prep）。開いた時はでき上がりを出すだけ
+  //      待つ長さは kumo.js の pcCut（1枚40秒×前に並ぶ枚数・上限4分）【仮置き】。待ちが切れた時と、この端末で切り始める直前に印を読み直す
+  async function pcCutImg(name, img, onWait, wait){
     if(!name || !(K && K.isIn && K.isIn() && K.pcCut)) return null;
     var t0=performance.now();
     try{
-      var bl=await K.pcCut(name,{ wait:PC_WAIT, onWait:function(ms){ W.set(a+(b-a)*Math.min(0.95,ms/PC_WAIT),'会社のパソコンで切り抜いています'); } });
+      var bl=await K.pcCut(name, wait==null ? { onWait:onWait } : { wait:wait });
       if(!bl) return null;
       var bmp=await createImageBitmap(bl), c=document.createElement('canvas'); c.width=img.width; c.height=img.height;   // 元と同じ大きさにそろえる
       var x=c.getContext('2d',{ willReadFrequently:true }); x.drawImage(bmp,0,0,c.width,c.height); if(bmp.close) bmp.close();
@@ -78,36 +82,84 @@
       return { rgba:x.getImageData(0,0,c.width,c.height), info:{ ms:ms, tm:{ pc:ms }, pc:true } };
     }catch(e){ tm('会社のパソコンの切り抜きを使えませんでした（'+(e&&e.message||e)+'）'); return null; }
   }
-  async function run(file, name){
+  // 重い仕事（AI と、この端末での切り抜き）は1つずつ順に（同時に回すとどれも遅くなる）
+  var LANE=Promise.resolve();
+  function lane(fn){ var p=LANE.then(fn,fn); LANE=p.then(function(){},function(){}); return p; }
+  async function aiPerson(img){ if(!window.JFAI) return { p:null, why:'AI の部品を読めなかった' }; var ok=await JFAI.ready; if(!ok) return { p:null, why:'AI を用意できなかった：'+(JFAI.state.err||'理由不明') };
+    try{ var t0=performance.now(), p=await JFAI.person(img); return { p:p, ms:Math.round(performance.now()-t0) }; }catch(e){ return { p:null, why:'AI が動かなかった：'+(e&&e.message||e) }; } }
+  // ---- 12/18 運営「タブレットで切り抜いた時も、一度切り抜いたらしばらくは覚えていてほしい」----
+  //   この端末で切った結果（人の形の透明 PNG と顔の四角）を、この端末の中（IndexedDB）だけに覚える。外へは出さない
+  //   鍵＝写真（置き場の名前。この端末で撮った・選んだ写真は中身の指紋）＋長い辺＋切り方の版。切り方を変えたら CUTV を上げる（古い物は使われず、期限で消える）
+  //   しばらく＝14日【仮置き】（置き場の写真 samurai-raw が2週間で消えるのに合わせた）・上限 40枚【仮置き】（古い物から消す）
+  //   順番：PC の切り抜きがもう有る→それ（待たない）／覚えた物→それ／PC を待つ（今まで通り）／この端末で切って覚える
+  var CUTV='k2026-12-18', MEMO_DAYS=14, MEMO_MAX=40, MEMO_DB=null;
+  function memoDb(){ if(MEMO_DB) return MEMO_DB; MEMO_DB=new Promise(function(ok){ try{ var q=indexedDB.open('jf-sam-cut',1); q.onupgradeneeded=function(){ var st=q.result.createObjectStore('cut',{ keyPath:'k' }); st.createIndex('at','at'); }; q.onsuccess=function(){ ok(q.result); }; q.onerror=function(){ ok(null); }; }catch(e){ ok(null); } }); return MEMO_DB; }
+  function memoReq(mode,fn){ return memoDb().then(function(db){ if(!db) return null; return new Promise(function(ok){ try{ var tx=db.transaction('cut',mode), q=fn(tx.objectStore('cut')); tx.oncomplete=function(){ ok(q&&q.result); }; tx.onerror=tx.onabort=function(){ ok(null); }; }catch(e){ ok(null); } }); }); }
+  async function memoKey(src){ var id=src.name; if(!id){ try{ var h=new Uint8Array(await crypto.subtle.digest('SHA-256',await src.file.arrayBuffer())); id='f:'+Array.prototype.map.call(h.slice(0,12),function(b){ return (b<16?'0':'')+b.toString(16); }).join(''); }catch(e){ return null; } } return id+'|'+LONG+'|'+CUTV; }
+  async function memoGet(k,img){ if(!k) return null; var t0=performance.now(), v=await memoReq('readonly',function(st){ return st.get(k); });
+    if(!v || Date.now()-v.at>MEMO_DAYS*864e5 || v.w!==img.width || v.h!==img.height) return null;
+    try{ var bm=await createImageBitmap(v.png,{ premultiplyAlpha:'none', colorSpaceConversion:'none' }), c=document.createElement('canvas'); c.width=v.w; c.height=v.h; var x=c.getContext('2d',{ willReadFrequently:true }); x.drawImage(bm,0,0); if(bm.close) bm.close();
+      var ms=Math.round(performance.now()-t0); return { r:{ rgba:x.getImageData(0,0,v.w,v.h), info:{ ms:ms, tm:{ memo:ms }, memo:true } }, F:v.F||null }; }catch(e){ return null; } }
+  async function memoPut(k,r,person){ if(!k || !r || r.info.pc) return; try{ var c=document.createElement('canvas'); c.width=r.rgba.width; c.height=r.rgba.height; var dd=r.rgba.data; c.getContext('2d').putImageData(r.rgba instanceof ImageData ? r.rgba : new ImageData(new Uint8ClampedArray(dd.buffer,dd.byteOffset,dd.length),c.width,c.height),0,0);   // 切り抜きの結果は ImageData の形でない時がある
+      var png=await new Promise(function(ok){ c.toBlob(ok,'image/png'); }); if(!png) return;
+      await memoReq('readwrite',function(st){ return st.put({ k:k, at:Date.now(), w:c.width, h:c.height, png:png, F:person&&person.F||null }); });
+      await memoTrim(); }catch(e){} }
+  // 期限を過ぎた物と、上限を超えた古い物を消す（この端末の中だけ）
+  function memoTrim(){ return memoReq('readwrite',function(st){ var all=[], q=st.index('at').openCursor(); q.onsuccess=function(){ var cu=q.result; if(cu){ all.push(cu.value.k); if(Date.now()-cu.value.at>MEMO_DAYS*864e5){ cu.delete(); all.pop(); } cu.continue(); } else { var over=all.length-MEMO_MAX; for(var i=0;i<over;i++) st.delete(all[i]); } }; return q; }); }
+  setTimeout(function(){ memoTrim(); },3000);
+  window.__memo={ count:function(){ return memoReq('readonly',function(st){ return st.count(); }); }, clear:function(){ return memoReq('readwrite',function(st){ return st.clear(); }); }, DAYS:MEMO_DAYS, MAX:MEMO_MAX, key:memoKey };   // 試験用
+  // 1枚の切り抜きを用意する。o.f＝進み具合（0〜1）・o.lab＝札の鍵。結果 { img, r, person, aiWhy, aiMs, decMs }
+  var PREP={};
+  function cutJob(src){ // src＝{ name } か { file }
+    var o={ f:0, lab:'wRead', t0:performance.now() };
+    o.p=(async function(){
+      var file=src.file || new File([await K.get(src.name)],'g.jpg',{ type:'image/jpeg' });
+      var tq=performance.now(), img=await decode(file); o.decMs=Math.round(performance.now()-tq); o.img=img; o.f=0.05;
+      var r=null, mk=await memoKey(src), memo=null;
+      if(src.name){ r=await pcCutImg(src.name, img, null, 0); }   // PC の切り抜きがもう有れば、それ（待たない）
+      if(!r){ memo=await memoGet(mk,img); if(memo){ o.f=1; return { img:img, r:memo.r, person:memo.F?{ F:memo.F }:null, aiWhy:'覚えた切り抜きを使った', aiMs:0, decMs:o.decMs, memo:true }; } }
+      if(!r && src.name){ o.lab='wCut'; r=await pcCutImg(src.name, img, function(ms,st,wait){ o.f=0.05+0.75*Math.min(0.95,ms/Math.max(1,wait)); o.pcWait=true; o.lab='wPc'; }); o.pcWait=false; }
+      return await lane(async function(){
+        o.lab='wAi'; o.f=Math.max(o.f,0.08); var a=await aiPerson(img), person=a.p;
+        if(!r && src.name && K && K.pcCut){ r=await pcCutImg(src.name, img, null, 0); }   // この端末で切り始める直前に、もう一度だけ PC の印を見る（待たない）
+        if(!r){ o.lab='wCut'; o.f=0.12; r=await JFKey.cutAsync(img, person?{ person:person }:null, function(f){ o.f=0.12+0.83*f; }); memoPut(mk,r,person); }
+        o.f=1; return { img:img, r:r, person:person, aiWhy:a.why||'', aiMs:a.ms||0, decMs:o.decMs };
+      });
+    })();
+    o.p.then(null,function(){});
+    return o;
+  }
+  function prep(name){ if(!PREP[name]){ PREP[name]=cutJob({ name:name }); PREP[name].p.then(null,function(){ delete PREP[name]; }); } return PREP[name]; }
+  // 用意を待つ（棒と札は o の進み具合を写す）
+  async function waitJob(o,W,a,b,ph){ var sh=false, f=function(){ W.set(a+(b-a)*o.f, T(o.lab), !o.pcWait); if(ph && o.img && !sh){ sh=true; showPhoto(o.img); } }, tick=setInterval(f,200); f(); try{ return await o.p; } finally{ clearInterval(tick); } }
+  // 切り抜き → 画面に使える形（顔の四角・外わく）
+  function cutOf(res){ var r=res.r, person=res.person, c={ rgba:r.rgba, info:r.info, faces: person && person.F ? faces(person.F, r.rgba) : [] }; c.bbox=JFSam.bbox(r.rgba); return c; }
+  // 開く：names＝組の写真の名前（1枚目が主の人・2枚目からは足した人）か、file＝この端末で撮った・選んだ写真
+  async function run(file, name, more){
     lostHide(); $('err').hidden=true; var t0=performance.now(), W=waiter(); ['bShot','bPick'].forEach(function(id){ $(id).disabled=true; });
     try{
-      // 段の割り振り：写真を読む 0〜5%・切り抜き 5〜85%・仕上げの用意 85〜100%
-      W.set(0.01,'写真を読んでいます'); await frame();
-      var tq=performance.now(); var img = await decode(file); showPhoto(img); var decMs=Math.round(performance.now()-tq);
-      // AI（人の形）：動かない時は、色だけの切り抜きで続ける。理由は ?t=1 の札に出す
-      var person=null, aiWhy='', aiMs=0;
-      if(!window.JFAI) aiWhy='AI の部品を読めなかった';
-      else { W.set(0.05,'AI で人の形を見ています'); await frame();
-        var aiOk=await JFAI.ready;
-        if(!aiOk) aiWhy='AI を用意できなかった：'+(JFAI.state.err||'理由不明');
-        else { try{ var ta=performance.now(); person=await JFAI.person(img); aiMs=Math.round(performance.now()-ta); }catch(e){ person=null; aiWhy='AI が動かなかった：'+(e&&e.message||e); } } }
-      W.set(0.12,'切り抜いています'); await frame();
+      W.set(0.01,T('wRead')); await frame();
+      var job=name ? prep(name) : cutJob({ file:file });
+      var res=await waitJob(job,W,0.01,0.85,true), img=res.img, r=res.r, person=res.person;
+      resetAll();
       S.inImg = img; window.__prog=[];
-      var r = await pcCutImg(name, img, W, 0.12, 0.85) || await JFKey.cutAsync(img, person?{ person:person }:null, function(f){ W.set(0.12+0.73*f,'切り抜いています',true); window.__prog.push(Math.round(f*100)); });
       // 12/14 緑の物が消えたか（kieta.js）。AI が使えない時は判定しない（人の所が分からないため）
-      var lost = person && window.JFLost ? JFLost.check(img, r.rgba.data, person.P) : null;
-      S.ex=[]; S.cut = { rgba:r.rgba, info:r.info, faces: person && person.F ? faces(person.F, r.rgba) : [] }; S.cut.bbox = JFSam.bbox(r.rgba); eraseSetup();
+      var lost = person && person.P && window.JFLost ? JFLost.check(img, r.rgba.data, person.P) : null;
+      S.ex=[]; S.cut = cutOf(res); eraseSetup();
       S.ms = Math.round(performance.now()-t0); S.cutMs = r.info.ms;
+      // 2枚目から：足した人として重ねる（12/18 運営「複数枚の写真を選べない」）
+      var mm=(more||[]).slice(0,EXMAX-1);
+      for(var k=0;k<mm.length;k++){ W.set(0.85,T('wCut')); try{ var rk=await waitJob(prep(mm[k]),W,0.85,0.85); addCut(cutOf(rk),mm[k],true); }catch(e){ tm('2枚目からを足せませんでした：'+(e&&e.message||e)); } }
       var tf=performance.now();
-      W.set(0.85,'仕上げを用意しています'); await frame();
-      S.filter='plane'; setTpl(S.d);
-      designs(); await thumbs(function(k,nn){ W.set(0.85+0.13*k/nn,'仕上げを用意しています'); });
-      await paint(); W.set(1,'仕上げを用意しています'); if(lost && lost.bad) lostShow(r.rgba, lost); else show(2); var finMs=Math.round(performance.now()-tf);
-      window.__done = { faces:S.cut.faces, tm:{ dec:decMs, ai:aiMs, cut:r.info.tm, fin:finMs, all:Math.round(performance.now()-t0) }, ms:S.ms, cutMs:S.cutMs, w:img.width, h:img.height, gpu:r.info.gpu, gpuErr:r.info.gpuErr, ai:!!person, aiWhy:aiWhy, aiMs:aiMs, aiPx:r.info.aiPx, bladePx:r.info.bladePx, foldPx:r.info.foldPx, floorPx:r.info.floorPx, bgOff:r.info.bgOff, aiCut:r.info.ai, aiPer:person?Math.round(1000*person.P.reduce(function(t,v){return t+(v>0.5?1:0);},0)/person.P.length)/10:0, aiPrepMs:window.JFAI?JFAI.state.ms:0, aiRemade:window.JFAI?JFAI.state.remade:0, pc:!!r.info.pc, lost:lost?{ score:lost.score, bad:lost.bad, ms:lost.ms }:null };
+      W.set(0.85,T('wFin')); await frame();
+      setTpl(S.d); if(S.ex.length){ S.ex.forEach(function(e,i){ S.adj[e.id]=exAdj0(i); fitIn(e.id); }); }
+      designs(); await thumbs(function(k,nn){ W.set(0.85+0.13*k/nn,T('wFin')); });
+      await paint(); W.set(1,T('wFin')); if(lost && lost.bad) lostShow(r.rgba, lost); else show(2); var finMs=Math.round(performance.now()-tf);
+      window.__done = { faces:S.cut.faces, tm:{ dec:res.decMs, ai:res.aiMs, cut:r.info.tm, fin:finMs, all:Math.round(performance.now()-t0) }, ms:S.ms, cutMs:S.cutMs, w:img.width, h:img.height, gpu:r.info.gpu, gpuErr:r.info.gpuErr, ai:!!person, aiWhy:res.aiWhy, aiMs:res.aiMs, aiPx:r.info.aiPx, bladePx:r.info.bladePx, foldPx:r.info.foldPx, floorPx:r.info.floorPx, bgOff:r.info.bgOff, aiCut:r.info.ai, aiPer:person&&person.P?Math.round(1000*person.P.reduce(function(t,v){return t+(v>0.5?1:0);},0)/person.P.length)/10:0, aiPrepMs:window.JFAI?JFAI.state.ms:0, aiRemade:window.JFAI?JFAI.state.remade:0, pc:!!r.info.pc, memo:!!r.info.memo, ex:S.ex.length, lost:lost?{ score:lost.score, bad:lost.bad, ms:lost.ms }:null };
       tm(img.width+'x'+img.height+' 読む＋切り抜き '+(S.ms/1000).toFixed(2)+'秒'+(r.info.pc?'（会社のパソコンの切り抜き）':''));
-      tm(person ? 'AI を使った（人の形 '+aiMs+'ms・ふさいだ画素 '+r.info.aiPx+'）' : 'AI を使わなかった（'+aiWhy+'）');
-      tm(r.info.gpu ? 'WebGL を使った（'+r.info.gpuName+'）' : 'WebGL を使わなかった（'+(r.info.gpuErr||'理由不明')+'）');
-    }catch(e){ $('err').hidden=false; $('err').textContent='写真を読めませんでした。もう一度撮ってください（'+(e&&e.message||e)+'）'; window.__done={error:String(e)}; tm('失敗：'+(e&&e.message||e)); }
+      tm(person ? 'AI を使った（人の形 '+res.aiMs+'ms・ふさいだ画素 '+r.info.aiPx+'）' : 'AI を使わなかった（'+res.aiWhy+'）');
+      tm(r.info.gpu ? 'WebGL を使った（'+r.info.gpuName+'）' : r.info.pc ? '' : 'WebGL を使わなかった（'+(r.info.gpuErr||'理由不明')+'）');
+    }catch(e){ $('err').hidden=false; $('err').textContent=T('readFail')+'（'+(e&&e.message||e)+'）'; window.__done={error:String(e)}; tm('失敗：'+(e&&e.message||e)); }
     finally{ W.done(); $('ph').hidden=true; ['bShot','bPick'].forEach(function(id){ $(id).disabled=false; }); }
   }
 
@@ -136,6 +188,20 @@
   // 置く場所・大きさはデザインの初めの値のまま（12/14 運営の決めで選ぶ所を消した。手で動かす・大きさで変える）
   // なしの時は［色］が効かないので押せない見た目に（隠さない・並びは動かさない）
   function setTpl(d){ S.d=d; S.pos=JFSam.TPL[d].pos; S.size='big'; moveReset(); if(S.sel&&d==='n'&&S.sel!=='p') S.sel=null; $('itC').disabled=d==='n'; if($('barMain')) ui(); }
+  // 12/18 運営「編集中に背景の侍とかを変えると、人の位置とかがリセットされるのが嫌だ。背景だけそのまま変更して」
+  //   編集の途中でデザインを替える時はこちら。替えるのは背景（デザインの絵・題の字・帯）だけ
+  //   人：まだ動かしていない（初めのまま）→新しいデザインの初めの置き場所へ／動かした・大きさや向きを変えた→画面の上の同じ所・同じ大きさ・同じ向きのまま
+  //   足した人・文字：いつも画面の上の同じ所のまま。消しゴムの跡・隠した人・↶ の履歴はそのまま（↶ でデザインも元に戻る）
+  //   題の字と帯はデザインの一部なので、新しいデザインの初めの所。重なりの順もデザインの初めの順（デザインごとに重なる物が違うため）
+  //   キャンバスの縦横はどのデザインも同じ（4200x4800・画面 525x600）なので、点の位置をそのまま写す
+  function setTplKeep(d){ if(!S.cut || d===S.d){ setTpl(d); return; }
+    var o=opt(S.tpv||{ img:null, front:null }), keep={};
+    ['p'].concat(S.ex.map(function(e){ return e.id; })).forEach(function(id){ var a=S.adj[id]; if(id==='p' && JFSam.isId(a)) return; keep[id]={ r:JFSam.pRect(S.cut,o,id,525,600).r, a:a||{ dx:0, dy:0, s:1, r:0 } }; });
+    histPush(); S.d=d; S.pos=JFSam.TPL[d].pos; S.size='big';
+    S.adj.t={ dx:0, dy:0, s:1, r:0 }; S.adj.b={ dx:0, dy:0, s:1, r:0 }; delete S.adj.o;
+    S.adj.p={ dx:0, dy:0, s:1, r:0 }; var o2=opt(S.tpv||{ img:null, front:null }); o2.adj={};
+    Object.keys(keep).forEach(function(id){ var k=keep[id], b=JFSam.pRect(S.cut,o2,id,525,600).r, n={ dx:((k.r[0]+k.r[2]/2)-(b[0]+b[2]/2))/525, dy:((k.r[1]+k.r[3]/2)-(b[1]+b[3]/2))/600, s:k.r[3]/Math.max(1e-6,b[3]), r:k.a.r||0 }; if(k.a.f) n.f=true; S.adj[id]=n; });
+    if(S.sel&&d==='n'&&(S.sel==='t'||S.sel==='b')) S.sel=null; $('itC').disabled=d==='n'; histBtns(); if($('barMain')) ui(); }
   function mark(box,key){ [].forEach.call($(box).children,function(k){ k.setAttribute('aria-pressed', k.dataset[key]===S[key]); }); }
   function designs(){
     var td=$('td'); td.innerHTML='';
@@ -146,9 +212,9 @@
     ds.split('').forEach(function(d,i){
       var b=document.createElement('button'); b.dataset.d=d; b.setAttribute('aria-pressed', d===S.d);
       var im=document.createElement('img'); im.className='chk'; im.alt='';
-      im.src = d==='n' ? (S.cut ? JFSam.compose(S.cut,{ d:'n', filter:S.filter, pos:'center', size:'big' },288,330).toDataURL('image/png') : '') : 'tpl/th_'+d+'_'+S.c+'.png';
-      b.appendChild(im); b.appendChild(document.createTextNode(d==='n' ? 'なし' : String.fromCharCode(64+ds.slice(1).indexOf(d)+1)));
-      b.onclick=function(){ setTpl(d); mark('td','d'); paint(); };
+      im.src = d==='n' ? (S.cut ? JFSam.compose(S.cut,{ d:'n', filter:S.filter, pos:'center', size:'big', fitAll:true },288,330).toDataURL('image/png') : '') : 'tpl/th_'+d+'_'+S.c+'.png';   // 12/18 運営「なしの絵で人がはみ出している」：見本の絵は人の全体（刀・腕も）が入る大きさ
+      b.appendChild(im); b.appendChild(document.createTextNode(d==='n' ? T('none') : String.fromCharCode(64+ds.slice(1).indexOf(d)+1)));
+      b.onclick=function(){ setTplKeep(d); mark('td','d'); paint(); };
       td.appendChild(b);
     });
   }
@@ -180,7 +246,7 @@
   function alSnap(){ var m=new Map(); CUTS.forEach(function(c){ m.set(c,c._al.cur); }); return m; }
   function alRestore(m){ CUTS.forEach(function(c){ var t=(m&&m.get(c))||c._al.orig; if(t!==c._al.cur){ setAlpha(t,c); c._al.cur=t; } }); }
   function eraseMode(on){ if(!ER) return; ER.on=on; if(on){ S.sel=null; sheet(null); } $('pvw').classList.toggle('erase',on); $('pvd').getContext('2d').clearRect(0,0,525,600); eraseMsg(''); ui(); }
-  function eraseMsg(t){ $('ersMsg').textContent = t || '消したい人を、指でなぞってください'; }
+  function eraseMsg(t){ $('ersMsg').textContent = t || T('erMsg'); }
   // 仕上げの絵（525x600）の点 → 切り抜きの点（gousei.js の compose と同じ置き方。人を回している時は、回す前の向きに戻してから）
   function toCut(px,py){ var bb=S.cut.bbox, P=JFSam.place(S.cut,{ d:S.d, pos:S.pos, size:S.size, adj:S.adj },525,600), sc=P.scale, a=(S.adj.p&&S.adj.p.r)||0;
     if(a){ var cx=P.dx+P.dw/2, cy=P.dy+P.dh/2, ex=px-cx, ey=py-cy, c=Math.cos(-a), s=Math.sin(-a); px=cx+ex*c-ey*s; py=cy+ex*s+ey*c; }
@@ -208,7 +274,7 @@
     // 人くらいの大きさの塊がいくつ消えるか（言葉に使う）。全部の人を消すことはしない
     var big=0, keepBig=0, hitBig=0; for(var L2=1;L2<ER.sizes.length;L2++){ if(ER.sizes[L2]>big) big=ER.sizes[L2]; }
     for(L2=1;L2<ER.sizes.length;L2++) if(ER.sizes[L2]>=0.02*big){ var alive=false; for(var j=0;j<cur.length && !alive;j+=97) if(lab[j]===L2&&cur[j]>128) alive=true; if(hit[L2]) hitBig++; else if(alive) keepBig++; }
-    if(!keepBig){ eraseMsg('全員は消せません。消したい人だけをなぞってください'); return; }
+    if(!keepBig){ eraseMsg(T('erAll')); return; }
     histPush();
     var na=new Uint8Array(cur), R=3;
     for(var i2=0;i2<na.length;i2++){ var L3=lab[i2]; if(L3&&hit[L3]) na[i2]=0; }
@@ -216,7 +282,7 @@
     for(var y2=0;y2<h;y2++) for(var x2=0;x2<w;x2++){ var p=y2*w+x2; if(lab[p]||!na[p]) continue; var nearHit=false, nearKeep=false;
       for(var yy=Math.max(0,y2-R);yy<=Math.min(h-1,y2+R);yy++) for(var xx=Math.max(0,x2-R);xx<=Math.min(w-1,x2+R);xx++){ var l=lab[yy*w+xx]; if(!l) continue; if(hit[l]) nearHit=true; else if(na[yy*w+xx]>128) nearKeep=true; }
       if(nearHit&&!nearKeep) na[p]=0; }
-    setAlpha(na); ER.cur=na; eraseMsg((hitBig||1)+'人を消しました'); histBtns(); paint();
+    setAlpha(na); ER.cur=na; eraseMsg(T('erN',{ n:hitBig||1 })); histBtns(); paint();
   }
   $('itErase').onclick=function(){ eraseMode(true); };
   $('okErase').onclick=function(){ eraseMode(false); };
@@ -226,14 +292,15 @@
   //   1つの記録＝{ 動かした分, 切り抜きの透け具合 }。新しく動かしたり消したりしたら、やり直すの分は消える（ふつうのアプリと同じ）
   //   全部もどすも1つの操作として記録する（元に戻すで、全部もどす前に戻れる）。記録は 30 まで
   var UNDO=[], REDO=[], NUD=null;
-  function snap(){ return { adj:JSON.parse(JSON.stringify(S.adj)), al:alSnap(), ex:S.ex.slice() }; }
-  function restore(z){ S.adj=JSON.parse(JSON.stringify(z.adj)); if(z.ex) S.ex=z.ex.slice(); if(S.sel && !selOk(S.sel)) S.sel=null; if(BR.on && !selOk(BR.q)) brushOff(); alRestore(z.al); }
-  function atStart(){ return ['p','t','b'].every(function(q){ return JFSam.isId(S.adj[q]); }) && !S.adj.o && !S.ex.length && !hasHid() && CUTS.every(function(c){ return c._al.cur===c._al.orig; }); }
+  function snap(){ return { adj:JSON.parse(JSON.stringify(S.adj)), al:alSnap(), ex:S.ex.slice(), tx:JSON.parse(JSON.stringify(S.tx||[])), d:S.d }; }
+  function restore(z){ if(z.d && z.d!==S.d){ S.d=z.d; S.pos=JFSam.TPL[z.d].pos; S.size='big'; $('itC').disabled=z.d==='n'; if($('td').children.length) mark('td','d'); }   // 12/18 ↶ でデザインも元に戻す
+    S.adj=JSON.parse(JSON.stringify(z.adj)); if(z.ex) S.ex=z.ex.slice(); if(z.tx) S.tx=JSON.parse(JSON.stringify(z.tx)); if(S.sel && !selOk(S.sel)) S.sel=null; if(BR.on && !selOk(BR.q)) brushOff(); alRestore(z.al); }
+  function atStart(){ return ['p','t','b'].every(function(q){ return JFSam.isId(S.adj[q]); }) && !S.adj.o && !S.ex.length && !(S.tx||[]).length && !hasHid() && CUTS.every(function(c){ return c._al.cur===c._al.orig; }); }
   function histBtns(){ $('bUndo').disabled=!UNDO.length; $('bRedo').disabled=!REDO.length; $('bEraseAll').disabled=atStart(); }
   function histPush(z){ UNDO.push(z||snap()); if(UNDO.length>30) UNDO.shift(); REDO=[]; NUD=null; histBtns(); }
-  function moveReset(){ S.adj=JFSam.ADJ0(); S.ex.forEach(function(e,i){ S.adj[e.id]=exAdj0(i); }); UNDO=[]; REDO=[]; NUD=null; if($('bUndo')) histBtns(); }
-  $('bUndo').onclick=function(){ if(!UNDO.length) return; REDO.push(snap()); restore(UNDO.pop()); NUD=null; if(ER&&ER.on) eraseMsg(''); histBtns(); paint(); };
-  $('bRedo').onclick=function(){ if(!REDO.length) return; UNDO.push(snap()); restore(REDO.pop()); NUD=null; if(ER&&ER.on) eraseMsg(''); histBtns(); paint(); };
+  function moveReset(){ S.adj=JFSam.ADJ0(); S.ex.forEach(function(e,i){ S.adj[e.id]=exAdj0(i); }); (S.tx||[]).forEach(function(x){ S.adj[x.id]=txAdj0(); }); UNDO=[]; REDO=[]; NUD=null; if($('bUndo')) histBtns(); }
+  $('bUndo').onclick=function(){ if(!UNDO.length) return; REDO.push(snap()); restore(UNDO.pop()); NUD=null; if(ER&&ER.on) eraseMsg(''); histBtns(); ui(); paint(); };
+  $('bRedo').onclick=function(){ if(!REDO.length) return; UNDO.push(snap()); restore(REDO.pop()); NUD=null; if(ER&&ER.on) eraseMsg(''); histBtns(); ui(); paint(); };
   $('bEraseAll').onclick=function(){ $('menu').hidden=true; $('bMore').setAttribute('aria-expanded','false'); if(!ER||atStart()) return; histPush(); S.ex=[]; S.sel=null; S.adj=JFSam.ADJ0(); if(BR.on) brushOff(); CUTS.forEach(function(c){ if(c._al.cur!==c._al.orig){ setAlpha(c._al.orig,c); c._al.cur=c._al.orig; } }); if(ER.on) eraseMsg(''); histBtns(); paint(); };
   $('bMore').onclick=function(){ var m=$('menu'); m.hidden=!m.hidden; this.setAttribute('aria-expanded',!m.hidden); };
   document.addEventListener('pointerdown',function(e){ if(!$('menu').hidden && !e.target.closest('#menu,#bMore')){ $('menu').hidden=true; $('bMore').setAttribute('aria-expanded','false'); } },true);
@@ -243,7 +310,7 @@
   //   回すのは、0度の近くで吸いつく（SNAP 度以内なら 0度）（±3度。12/14 運営の決め）
   var SNAP=3, NSTEP=0.01; // NSTEP：微調整の矢印1回で動く量＝写真の幅の 1%（上下も同じ長さ。12/14 運営の決め）
   var LYR={ n:'p', a:'bpt', b:'btpg', c:'btp', d:'btp', e:'btp', f:'bpt', g:'bpt' }; // レイヤーの並び（上に重なる物から）
-  var NAME={ p:'人', t:'文字', b:'帯', g:'背景' };
+  var NAME={ p:'人', t:'文字', b:'帯', g:'背景' };   // 12/18 画面の言葉は T('lyPerson') ほか（これは記録の名前だけ）
   var ICON={ p:'<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>',
     t:'<svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>',
     b:'<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="6" rx="1"/></svg>',
@@ -259,12 +326,14 @@
     $('brE').setAttribute('aria-pressed',BR.mode==='e'); $('brR').setAttribute('aria-pressed',BR.mode==='r'); $('itErase').setAttribute('aria-pressed',er);
     if(!sel||TAB) nudgeOpen(false);
     $('itErase').hidden=!ER||ER.people<2;
-    var isP=isPerson(S.sel); $('itDel').hidden=!isP; $('itBr').hidden=!isP; $('itFlip').hidden=!isP; // 12/16 台帳20番：［消しゴム］［左右反転］は人だけ
+    var isP=isPerson(S.sel), isT=isText(S.sel); $('itDel').hidden=!isP&&!isT; $('itBr').hidden=!isP; $('itFlip').hidden=!isP; $('itTx').hidden=!isT; // 12/16 台帳20番：［消しゴム］［左右反転］は人だけ・12/18［文字を直す］は文字だけ
     $('itDel').disabled=isP && shownPersons().length<2; // 12/16 人を選んだ時だけ［削除］（最後の1人は消さない）
-    frameDraw(); }
+    $('itAddP').disabled=1+S.ex.length>=EXMAX; $('brH').textContent=T(BR.mode==='e'?'brEh':'brRh');
+    frameDraw(); if(BR.on) brushGhost(); }
   function selSet(q){ S.sel=q; nudgeOpen(false); ui(); }
   function rects(){ if(!S.cut||!S.tpv) return null; var o=opt(S.tpv), R=JFSam.objRects(S.cut,o,525,600);
     S.ex.forEach(function(e){ var o0={}, k; for(k in o) o0[k]=o[k]; o0.adj={}; R.base[e.id]=JFSam.pRect(S.cut,o0,e.id,525,600).r; var n=JFSam.pRect(S.cut,o,e.id,525,600); R.now[e.id]=n.r; R.rot[e.id]=n.ang; });
+    (S.tx||[]).forEach(function(x){ var b=JFSam.txRect(o,x.id,525,600,true), n=JFSam.txRect(o,x.id,525,600); R.base[x.id]=b.r; R.now[x.id]=n.r; R.rot[x.id]=n.ang; });
     return R; }
   // 写真の大きさを、真ん中の場所に合わせる（板が出ている時は、残りの場所に入る大きさ）
   function fit(){ if(S.step!==2) return; var st=$('stage'), w=st.clientWidth, h=st.clientHeight; if(!w||!h) return;
@@ -294,6 +363,8 @@
     return false; }
   function hitAt(p){ var R=rects(); if(!R) return null;
     var PS=shownPersons(), onP=function(){ for(var i=0;i<PS.length;i++) if(onPerson(R,p,PS[i])) return PS[i]; return null; }; // 人は上に重なっている物から（12/16 足した写真の人も）
+    if(isText(S.sel) && inR(R.now[S.sel],local(S.sel,R,p),4)) return S.sel;
+    var TX=(S.tx||[]).slice().reverse(); for(var ti=0;ti<TX.length;ti++) if(inR(R.now[TX[ti].id],local(TX[ti].id,R,p),4)) return TX[ti].id; // 12/18 文字はいつも一番手前
     if(JFSam.TPL[S.d].none){ if(S.sel&&isPerson(S.sel)&&inR(R.now[S.sel],local(S.sel,R,p),4)) return S.sel; return onP(); } // なし：選べるのは人だけ
     if(S.sel && inR(R.now[S.sel],local(S.sel,R,p),4)) return S.sel;
     if(inR(R.now.b,local('b',R,p),4)) return 'b';
@@ -372,8 +443,21 @@
     VZ.k=k; if(k===1){ VZ.x=VZ.y=0; } else { VZ.x=m[0]-ZG.L[0]-k*u[0]; VZ.y=m[1]-ZG.L[1]-k*u[1]; } vzApply(); }
   $('zm').onclick=vzReset;
   // 消しゴム：選んだ人の上を1本の指でなぞる。［消す］＝透きとおらせる・［戻す］＝切り抜いた時の形に戻す。2本の指は拡大。1なぞり＝元に戻す1回
-  function brushOff(){ if(!BR.on) return; BR.on=false; BR.z=false; $('brC').hidden=true; ui(); }
-  $('itBr').onclick=function(){ if(!isPerson(S.sel)) return; BR.on=true; BR.q=S.sel; BR.z=false; sheet(null); nudgeOpen(false); ui(); };
+  //   12/18 運営「消しゴムで消したら戻せない」：調べると、なぞって戻す・↶ は動いていた（試験 mise_test の E）。分かりにくかったのは言葉と見た目
+  //   →［戻す］を［消した所を戻す］に・選んでいる方を塗りつぶし・帯の頭に「なぞると消えます／なぞると戻ります」・戻す時は消した所を赤く見せる
+  function brushOff(){ if(!BR.on) return; BR.on=false; BR.z=false; $('brC').hidden=true; $('pvd').getContext('2d').clearRect(0,0,525,600); ui(); }
+  function brushCut(q){ return q==='p'?S.cut:(exGet(q)||{}).cut; }
+  // 戻す時：消した所（切り抜いた時は人だった所で、いま透きとおっている所）を、写真の上に赤く薄く重ねる
+  function brushGhost(){ if(!BR.on) return; var cv=$('pvd'), x=cv.getContext('2d'); x.clearRect(0,0,525,600); if(BR.mode!=='r'||!S.cut) return;
+    var c=brushCut(BR.q); if(!c||!c._al||c._al.cur===c._al.orig){ $('brH').textContent=T('brRnone'); return; }
+    var bb=c.bbox, W=c.rgba.width, o=c._al.orig, u=c._al.cur, m=document.createElement('canvas'); m.width=bb.w; m.height=bb.h;
+    var mx=m.getContext('2d'), id=mx.createImageData(bb.w,bb.h), d=id.data, any=false;
+    for(var y=0;y<bb.h;y++) for(var xx=0;xx<bb.w;xx++){ var i=(y+bb.y)*W+xx+bb.x; if(o[i]>128&&u[i]<=128){ var k=(y*bb.w+xx)*4; d[k]=235; d[k+1]=40; d[k+2]=60; d[k+3]=120; any=true; } }
+    if(!any){ $('brH').textContent=T('brRnone'); return; }
+    $('brH').textContent=T('brRh'); mx.putImageData(id,0,0);
+    var PR=JFSam.pRect(S.cut,opt(S.tpv),BR.q,525,600), r=PR.r, cx=r[0]+r[2]/2, cy=r[1]+r[3]/2;
+    x.save(); x.translate(cx,cy); if(PR.ang) x.rotate(PR.ang); if(PR.f) x.scale(-1,1); x.translate(-cx,-cy); x.drawImage(m,r[0],r[1],r[2],r[3]); x.restore(); }
+  $('itBr').onclick=function(){ if(!isPerson(S.sel)) return; BR.on=true; BR.q=S.sel; BR.z=false; BR.mode='e'; sheet(null); nudgeOpen(false); ui(); };
   $('okBrush').onclick=function(){ brushOff(); };
   $('brE').onclick=function(){ BR.mode='e'; ui(); }; $('brR').onclick=function(){ BR.mode='r'; ui(); };
   $('brS').oninput=function(){ BR.size=+this.value; };
@@ -393,7 +477,7 @@
         if((xx-x)*(xx-x)+(yy-y)*(yy-y)>r2) continue; var i=yy*W+xx, v=e?0:o[i]; if(w[i]!==v){ w[i]=v; d[i*4+3]=v; st.ch=true; } } }
     function at(p){ var q=toC(st.PR,p), a=st.last||q, n=Math.max(1,Math.ceil(Math.hypot(q[0]-a[0],q[1]-a[1])/Math.max(1,st.rr/2)));
       for(var i=1;i<=n;i++) stamp(a[0]+(q[0]-a[0])*i/n, a[1]+(q[1]-a[1])*i/n); st.last=q; if(st.ch){ st.c._f={}; repaint(); } }
-    function end(){ if(!st) return; if(st.ch){ st.c._al.cur=st.w; histPush(st.z); histBtns(); } st=null; }
+    function end(){ if(!st) return; if(st.ch){ st.c._al.cur=st.w; histPush(st.z); histBtns(); } st=null; brushGhost(); }
     function cancel(){ if(!st) return; if(st.ch){ setAlpha(st.c._al.cur,st.c); repaint(); } st=null; }
     cv.addEventListener('pointerdown',function(e){ if(!BR.on||!S.cut) return; e.preventDefault(); cap(cv,e); C[e.pointerId]={x:e.clientX,y:e.clientY};
       var L=cl(); if(L.length>=2){ cancel(); BR.z=true; cur.hidden=true; zStart(L[0],L[1]); return; }
@@ -407,9 +491,9 @@
   })();
   $('okSel').onclick=function(){ S.sel=null; ui(); };
   // 下から出る板（デザイン・色・フィルター・レイヤー）。出ている間は下の帯をしまい、写真は残りの場所に入る大きさにする
-  function sheet(n){ if(n&&BR.on) brushOff(); SH=n||null; $('sheet').hidden=!n; ['D','C','F','L'].forEach(function(k){ $('sh'+k).hidden=n!==k; }); $('dock').hidden=!!n&&!TAB;
-    [['D','itD'],['C','itC'],['F','itF'],['L','itL1']].forEach(function(k){ $(k[1]).setAttribute('aria-pressed',n===k[0]); });
-    if(n){ $('shT').textContent={ D:'デザイン', C:'色', F:'フィルター', L:'レイヤー' }[n]; if(n==='L') layers(); nudgeOpen(false); $('sheet').scrollTop=0; }
+  function sheet(n){ if(n&&BR.on) brushOff(); if(SH==='X' && n!=='X'){ txClean(); TXE=null; } SH=n||null; $('sheet').hidden=!n; ['D','C','F','L'].forEach(function(k){ $('sh'+k).hidden=n!==k; }); $('shT2').hidden=n!=='X'; $('dock').hidden=!!n&&!TAB; document.body.classList.toggle('shon',!!n);
+    [['D','itD'],['C','itC'],['F','itF'],['L','itL1'],['X','itAddT']].forEach(function(k){ $(k[1]).setAttribute('aria-pressed',n===k[0]); });
+    if(n){ $('shT').textContent=T({ D:'dDesign', C:'dColor', F:'dFilter', L:'dLayer', X:'dText' }[n]); if(n==='L') layers(); nudgeOpen(false); $('sheet').scrollTop=0; }
     $('menu').hidden=true; fit(); }
   // 12/15 運営「レイヤーの画面でレイヤーをドラッグ&ドロップで調整したい」：右の［≡］をつかんで上下へ。上にある物ほど手前（Canva と同じ）
   // 12/16 台帳11番：足した写真の人は数字（'1'〜）。初めは人 p のすぐ上（新しい物ほど上）。消した人（h＝2）は並びから外す
@@ -424,62 +508,93 @@
   function hidOf(q){ return S.adj && S.adj.h ? S.adj.h[q] : 0; }
   function hasHid(){ var h=S.adj&&S.adj.h; return !!h && Object.keys(h).some(function(k){ return h[k]; }); }
   function shownPersons(){ return order().split('').filter(function(q){ return isPerson(q) && !hidOf(q); }); } // 上に重なっている物から
-  function selOk(q){ return q==='t'||q==='b' || (isPerson(q) && !hidOf(q)); }
+  function selOk(q){ return q==='t'||q==='b' || isText(q) || (isPerson(q) && !hidOf(q)); }
   function photoNo(q){ return q==='p' ? 1 : +q+1; }
   function exAdj0(i){ return { dx:(i%2? 0.22 : -0.22), dy:0, s:0.9, r:0 }; } // 足した人の初めの置き方：主の人と重なりすぎないよう左右へ少しずらす
   var EYE='<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     EYEX='<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M4 20L20 4"/></svg>';
+  function esc(t){ return String(t).replace(/[&<>"']/g,function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
   function layers(){ var box=$('shL'); box.innerHTML=''; var can=!JFSam.TPL[S.d].group && !JFSam.TPL[S.d].none, many=S.ex.length>0;
-    order().split('').forEach(function(q){ if(hidOf(q)===2) return; var per=isPerson(q), off=per&&!!hidOf(q), nm=per&&many?'人（写真'+photoNo(q)+'）':NAME[per?'p':q];
+    // 12/18 足した文字はいつも一番手前（新しい物から）
+    (S.tx||[]).slice().reverse().forEach(function(x){ var b=document.createElement('div'); b.className='ly lyt'; b.dataset.q=x.id; b.setAttribute('role','button'); b.setAttribute('aria-pressed',x.id===S.sel);
+      b.innerHTML=ICON.t+'<span>「'+esc(x.s)+'」</span>'; b.onclick=function(){ sheet(null); if(ER&&ER.on) eraseMode(false); selSet(x.id); }; box.appendChild(b); });
+    order().split('').forEach(function(q){ if(hidOf(q)===2) return; var per=isPerson(q), off=per&&!!hidOf(q), nm=per&&many?T('lyPersonN',{ n:photoNo(q) }):T({ p:'lyPerson', t:'lyTitle', b:'lyBand', g:'lyBg' }[per?'p':q]);
       var b=document.createElement('div'); b.className='ly'+(off?' off':''); b.dataset.q=q; b.setAttribute('role','button'); b.setAttribute('aria-pressed',(q==='g'?'t':q)===S.sel);
-      b.innerHTML=ICON[per?'p':q]+'<span>'+nm+(q==='g'?'<small>（文字と一緒に動く）</small>':'')+(off?'<small>（隠している）</small>':'')+'</span>'+
-        (per&&many?'<button class="lye" type="button" aria-label="'+nm+'を'+(off?'出す':'隠す')+'" aria-pressed="'+off+'">'+(off?EYEX:EYE)+'</button>':'')+
-        (can?'<i class="lyh" aria-label="'+nm+'をつかんで上下に動かす"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></i>':'');
+      b.innerHTML=ICON[per?'p':q]+'<span>'+nm+(q==='g'?'<small>'+T('lyWith')+'</small>':'')+(off?'<small>'+T('lyHid')+'</small>':'')+'</span>'+
+        (per&&many?'<button class="lye" type="button" aria-label="'+esc(T(off?'lyShow':'lyHide',{ x:nm }))+'" aria-pressed="'+off+'">'+(off?EYEX:EYE)+'</button>':'')+
+        (can?'<i class="lyh" aria-label="'+esc(T('lyDrag',{ x:nm }))+'"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></i>':'');
       b.onclick=function(e){ if(e.target.closest('.lyh')) return;
         if(e.target.closest('.lye')){ histPush(); S.adj.h=S.adj.h||{}; if(off) delete S.adj.h[q]; else { S.adj.h[q]=1; if(S.sel===q) S.sel=null; } histBtns(); paint(); ui(); layers(); return; }
         if(off) return; sheet(null); if(ER&&ER.on) eraseMode(false); selSet(q==='g'?'t':q); }; box.appendChild(b); });
-    var add=document.createElement('button'); add.type='button'; add.className='lyadd'; add.id='bAddPh'; add.disabled=1+S.ex.length>=EXMAX;
-    add.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>写真を足す'; add.onclick=addOpen; box.appendChild(add); var ae=document.createElement('p'); ae.className='err'; ae.id='addErr'; ae.hidden=true; box.appendChild(ae);
+    var ae=document.createElement('p'); ae.className='err'; ae.id='addErr'; ae.hidden=true; box.appendChild(ae);   // 12/18［写真を足す］は左の道具の帯へ移した
     if(can) lyDrag(box); }
   function lyDrag(box){ var D=null;
-    box.onpointerdown=function(e){ var h=e.target.closest('.lyh'); if(!h) return; e.preventDefault(); var row=h.closest('.ly'), rows=[].slice.call(box.querySelectorAll('.ly'));
+    box.onpointerdown=function(e){ var h=e.target.closest('.lyh'); if(!h) return; e.preventDefault(); var row=h.closest('.ly'), rows=[].slice.call(box.querySelectorAll('.ly:not(.lyt)'));
       D={ row:row, y0:e.clientY, i0:rows.indexOf(row), hgt:row.getBoundingClientRect().height, n:rows.length, id:e.pointerId }; row.classList.add('drag'); box.setPointerCapture(e.pointerId); };
     box.onpointermove=function(e){ if(!D) return; var dy=e.clientY-D.y0, j=Math.max(0,Math.min(D.n-1,D.i0+Math.round(dy/D.hgt)));
-      D.row.style.transform='translateY('+dy+'px)'; [].forEach.call(box.querySelectorAll('.ly'),function(r,k){ if(r===D.row) return; var s=0; if(D.i0<j && k>D.i0 && k<=j) s=-D.hgt; if(D.i0>j && k>=j && k<D.i0) s=D.hgt; r.style.transform=s?'translateY('+s+'px)':''; }); D.j=j; };
-    box.onpointerup=box.onpointercancel=function(){ if(!D) return; var a=[].map.call(box.querySelectorAll('.ly'),function(r){ return r.dataset.q; }), j=D.j==null?D.i0:D.j, q=a.splice(D.i0,1)[0]; a.splice(j,0,q); D=null;
+      D.row.style.transform='translateY('+dy+'px)'; [].forEach.call(box.querySelectorAll('.ly:not(.lyt)'),function(r,k){ if(r===D.row) return; var s=0; if(D.i0<j && k>D.i0 && k<=j) s=-D.hgt; if(D.i0>j && k>=j && k<D.i0) s=D.hgt; r.style.transform=s?'translateY('+s+'px)':''; }); D.j=j; };
+    box.onpointerup=box.onpointercancel=function(){ if(!D) return; var a=[].map.call(box.querySelectorAll('.ly:not(.lyt)'),function(r){ return r.dataset.q; }), j=D.j==null?D.i0:D.j, q=a.splice(D.i0,1)[0]; a.splice(j,0,q); D=null;
       var rest=order().split('').filter(function(x){ return a.indexOf(x)<0; }), nw=a.join('')+rest.join(''); /* 並びに出していない物（消した人）は後ろに */ if(nw!==order()){ histPush(); S.adj.o = nw===defOrder() ? undefined : nw; histBtns(); paint(); } layers(); }; }
   // 12/16 台帳11番：人を選んだ時の帯の［削除］。足した写真の人は外す・最初の写真の人は消した印（h＝2）。［元に戻す］で戻せる
-  $('itDel').onclick=function(){ var q=S.sel; if(!isPerson(q) || shownPersons().length<2) return; histPush();
+  $('itDel').onclick=function(){ var q=S.sel;
+    if(isText(q)){ histPush(); S.tx=S.tx.filter(function(x){ return x.id!==q; }); delete S.adj[q]; S.sel=null; histBtns(); ui(); paint(); return; }
+    if(!isPerson(q) || shownPersons().length<2) return; histPush();
     if(q==='p'){ S.adj.h=S.adj.h||{}; S.adj.h.p=2; } else { S.ex=S.ex.filter(function(e){ return e.id!==q; }); delete S.adj[q]; if(S.adj.h) delete S.adj.h[q]; }
     S.sel=null; histBtns(); ui(); paint(); };
   // 12/16 台帳11番：［写真を足す］同じ組の写真から選ぶ（1組の写真は5枚まで＝up.js の MAX と同じ）。組の写真が無い時（この端末で撮った時）は写真を選ぶ
+  //   12/18 運営「［写真を足す］が分かりにくい」：入口はレイヤーの板の一番下から、左の道具の帯の［写真を足す］へ。選ぶ窓は複数を選べる
   var EXMAX=5, ADDING=false;
   function usedNames(){ return [CARD].concat(S.ex.map(function(e){ return e.name; })).filter(Boolean); }
-  // 足せなかった時の知らせは、レイヤーの板の［写真を足す］の下に（①の知らせの欄は②では見えないため）
+  // 足せなかった時の知らせは、レイヤーの板の下に（①の知らせの欄は②では見えないため）
   function addErr(m){ if(SH!=='L') sheet('L'); var e=$('addErr'); if(e){ e.textContent=m; e.hidden=!m; } }
   async function addOpen(){ if(ADDING || 1+S.ex.length>=EXMAX) return; addErr('');
     if(!(PICKNUM && K && K.isIn())){ $('fAdd').click(); return; }
-    var all; try{ all=(await K.findAll(PICKNUM)).filter(function(g){ return usedNames().indexOf(g.name)<0; }); }
+    var all; try{ all=(await K.findAllX(PICKNUM)).filter(function(g){ return usedNames().indexOf(g.name)<0; }); }
     catch(e){ addErr(e.message); return; }
-    if(!all.length){ addErr('この組には、ほかの写真がありません'); return; }
-    ADDMODE=true; $('kPickT').textContent='この組の写真から、足す写真を選んでください';
-    var G=$('kPickG'); G.innerHTML=''; $('kPick').hidden=false;
-    all.forEach(function(g,i){ var b=document.createElement('button'); b.setAttribute('aria-label',(i+1)+' 枚目'); b.innerHTML='<b>'+(i+1)+'</b>'; G.appendChild(b);
-      K.get(g.name).then(function(bl){ var im=new Image(); im.alt=''; im.src=URL.createObjectURL(bl); b.insertBefore(im,b.firstChild); },function(){});
-      b.onclick=async function(){ $('kPick').hidden=true; ADDMODE=false; var bl; try{ bl=await K.get(g.name); }catch(e){ addErr(e.message); return; } await addPhoto(bl,g.name); }; }); }
+    if(!all.length){ addErr(T('noMore')); return; }
+    kPickShow(all,false,true); }
+  $('itAddP').onclick=addOpen;
   $('fAdd').onchange=function(e){ var f=e.target.files[0]; e.target.value=''; if(f) addPhoto(f,''); };
-  // 切り抜いて人を1人足す（最初の写真と同じ切り抜き。AI が使えない時は色だけで）
+  // 足した人の初めの置き方：画面からはみ出さない大きさと位置に（12/18 運営「はみ出し」）
+  function fitIn(id){ var a=S.adj[id]; if(!a) return; var o=opt(S.tpv||{ img:null, front:null });
+    for(var k=0;k<2;k++){ var r=JFSam.pRect(S.cut,o,id,525,600).r, f=Math.min(1,0.98*525/r[2],0.98*600/r[3]); if(f<0.999){ a.s*=f; continue; }
+      var dx=0, dy=0; if(r[0]<0) dx=-r[0]; else if(r[0]+r[2]>525) dx=525-(r[0]+r[2]); if(r[1]<0) dy=-r[1]; else if(r[1]+r[3]>600) dy=600-(r[1]+r[3]);
+      a.dx+=dx/525; a.dy+=dy/600; break; } }
+  // 切り抜いた人を1人足す（quiet＝開く時にまとめて足す：選ばない・描かない）
+  function addCut(cut,name,quiet){ var id=''; for(var k=1;k<=9;k++) if(!exGet(String(k))){ id=String(k); break; } if(!id) return null;
+    if(!quiet) histPush(); S.ex.push({ id:id, cut:cut, name:name }); S.adj[id]=exAdj0(S.ex.length-1); if(!quiet){ fitIn(id); clampAdj(id,S.adj[id]); } return id; }
   async function addPhoto(file,name){ if(ADDING) return; ADDING=true; var W=waiter();
-    try{ W.set(0.02,'写真を読んでいます'); await frame(); var img=await decode(file), person=null;
-      if(window.JFAI && await JFAI.ready){ W.set(0.08,'AI で人の形を見ています'); await frame(); try{ person=await JFAI.person(img); }catch(e){ person=null; } }
-      W.set(0.15,'切り抜いています'); await frame();
-      var r=await pcCutImg(name, img, W, 0.15, 0.95) || await JFKey.cutAsync(img, person?{ person:person }:null, function(f){ W.set(0.15+0.8*f,'切り抜いています',true); });
-      var cut={ rgba:r.rgba, info:r.info, faces: person && person.F ? faces(person.F, r.rgba) : [] }; cut.bbox=JFSam.bbox(r.rgba);
-      var id=''; for(var k=1;k<=9;k++) if(!exGet(String(k))){ id=String(k); break; }
-      histPush(); S.ex.push({ id:id, cut:cut, name:name }); S.adj[id]=exAdj0(S.ex.length-1); clampAdj(id,S.adj[id]);
-      histBtns(); sheet(null); selSet(id); await paint(); W.set(1,'できました'); }
-    catch(e){ addErr('写真を足せませんでした（'+(e&&e.message||e)+'）'); }
+    try{ var res=await waitJob(name?prep(name):cutJob({ file:file }),W,0.02,0.95); var id=addCut(cutOf(res),name);
+      histBtns(); sheet(null); selSet(id); await paint(); W.set(1,T('wDone')); }
+    catch(e){ addErr(T('addFail')+'（'+(e&&e.message||e)+'）'); }
     finally{ W.done(); ADDING=false; } }
+  // ---- 12/18 文字を足す（運営の決め：自由に打てる文字・字の形 3〜4・色はテンプレートの色から）----
+  //   文字は S.tx=[{ id:'A'〜'E', s, font, col }]・動かした分は S.adj[id]（人と同じ形）。描くのは gousei.js の文字（いつも一番手前）
+  var TXMAX=5, TXE=null, TXD={ font:'bold', col:null };
+  var TXCOL=[['red','#E00010','cRed'],['blue','#0060E0','cBlue'],['green','#00A030','cGreen'],['white','#FFFFFF','cWhite'],['black','#111111','cBlack']];
+  function colHex(c){ for(var i=0;i<TXCOL.length;i++) if(TXCOL[i][0]===c) return TXCOL[i][1]; return '#E00010'; }
+  function txGet(id){ for(var i=0;i<(S.tx||[]).length;i++) if(S.tx[i].id===id) return S.tx[i]; return null; }
+  function isText(q){ return !!q && /^[A-E]$/.test(q) && !!txGet(q); }
+  function txAdj0(){ return { dx:0, dy:0, s:1, r:0 }; }
+  var FUDE=false;   // 筆の字の形のファイル（fonts/fude.woff2）が置いてある時だけ［筆］を出す【ファイルは運営の了承の後】
+  try{ if(window.FontFace && document.fonts){ var ff=new FontFace('JF Fude','url(fonts/fude.woff2)'); ff.load().then(function(f){ document.fonts.add(f); FUDE=true; txButtons(); },function(){}); } }catch(e){}
+  function txButtons(){ var cur=TXE&&txGet(TXE), font=cur?cur.font:TXD.font, col=cur?cur.col:(TXD.col||S.c);
+    $('txF').innerHTML=''; JFSam.TXF_IDS.forEach(function(fid){ if(fid==='fude' && !FUDE) return; var b=document.createElement('button'); b.type='button'; b.dataset.f=fid; b.setAttribute('aria-pressed',fid===font);
+      b.style.font=JFSam.txFont(fid,20); b.textContent=T({ bold:'fBold', thin:'fThin', min:'fMin', fude:'fFude' }[fid]); b.onclick=function(){ txSet('font',fid); }; $('txF').appendChild(b); });
+    $('txC').innerHTML=''; TXCOL.forEach(function(c){ var b=document.createElement('button'); b.type='button'; b.dataset.c=c[0]; b.setAttribute('aria-pressed',c[0]===col); b.innerHTML='<span class="dot" style="background:'+c[1]+'"></span>'+T(c[2]); b.onclick=function(){ txSet('col',c[0]); }; $('txC').appendChild(b); }); }
+  function txSet(k,v){ TXD[k]=v; var x=TXE&&txGet(TXE); if(x && x[k]!==v){ histPush(); x[k]=v; x.hex=colHex(x.col); histBtns(); repaint(); } txButtons(); }
+  function txOpen(id){ $('txErr').hidden=true; TXE=id||null; var x=TXE&&txGet(TXE); $('txIn').value=x?x.s:''; sheet('X'); txButtons(); setTimeout(function(){ try{ $('txIn').focus(); }catch(e){} },50); }
+  $('itAddT').onclick=function(){ if((S.tx||[]).length>=TXMAX){ txOpen(null); $('txErr').textContent=T('txMax',{ m:TXMAX }); $('txErr').hidden=false; $('txIn').disabled=true; return; } $('txIn').disabled=false; TXD.col=TXD.col||S.c; txOpen(null); };
+  $('itTx').onclick=function(){ if(isText(S.sel)){ $('txIn').disabled=false; txOpen(S.sel); } };
+  // 打っている間：欄は作り直さず、写真の文字だけ描き直す
+  $('txIn').addEventListener('input',function(){ var v=this.value.slice(0,30), x=TXE&&txGet(TXE);
+    if(!x){ if(!v.trim()) return; var id=''; 'ABCDE'.split('').some(function(c){ if(!txGet(c)){ id=c; return true; } return false; }); if(!id) return;
+      histPush(); x={ id:id, s:v, font:TXD.font, col:TXD.col||S.c }; x.hex=colHex(x.col); S.tx.push(x); S.adj[id]=txAdj0(); TXE=id; S.sel=id; histBtns(); }
+    else x.s=v;
+    repaint(); });
+  $('txIn').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $('txOk').click(); } });
+  function txClean(){ var x=TXE&&txGet(TXE); if(x && !x.s.trim()){ S.tx=S.tx.filter(function(t){ return t.id!==x.id; }); delete S.adj[x.id]; if(S.sel===x.id) S.sel=null; } }
+  $('txOk').onclick=function(){ txClean(); var id=TXE; TXE=null; try{ $('txIn').blur(); }catch(e){} sheet(null); if(isText(id)) selSet(id); else ui(); paint(); };
   // 開いている板の道具をもう一度押すと閉じる（タブレットの幅。スマホの幅では板の間は下の帯をしまうので押せない）
   function tog(n){ sheet(SH===n?null:n); }
   $('itD').onclick=function(){ tog('D'); }; $('itC').onclick=function(){ tog('C'); }; $('itF').onclick=function(){ tog('F'); };
@@ -494,55 +609,89 @@
   // 進み具合は段の数で：テンプレートを読む → 重ねる → PNG にする（3 段。1 段の中の細かさは出せない）
   async function finalPng(onStep){
     var st=onStep||function(){};
-    st(0,'テンプレートを読んでいます'); var t=await tplImgs(true), sizes=[[JFSam.W0,JFSam.H0],[3150,3600]];
+    st(0,T('wTpl')); var t=await tplImgs(true), sizes=[[JFSam.W0,JFSam.H0],[3150,3600]];
     for(var i=0;i<sizes.length;i++){
-      try{ st(1/3,'できあがりを作っています'); await frame(); var c=JFSam.compose(S.cut,opt(t),sizes[i][0],sizes[i][1]);
-        st(2/3,'できあがりを保存の形にしています'); await frame();
-        var blob=await new Promise(function(ok){ c.toBlob(ok,'image/png'); }); st(1,'できあがりを保存の形にしています'); if(blob) return { canvas:c, blob:blob, w:c.width, h:c.height }; }
+      try{ st(1/3,T('wMake')); await frame(); var c=JFSam.compose(S.cut,opt(t),sizes[i][0],sizes[i][1]);
+        st(2/3,T('wSave')); await frame();
+        var blob=await new Promise(function(ok){ c.toBlob(ok,'image/png'); }); st(1,T('wSave')); if(blob) return { canvas:c, blob:blob, w:c.width, h:c.height }; }
       catch(e){ if(i===sizes.length-1) throw e; }
     }
-    throw new Error('できあがりを作れませんでした');
+    throw new Error(T('finalFail'));
   }
+  // 12/18 運営（15番）：クリエイト工房の頁は「5MBを超えています」で上げられない（工房の画面の表示で見た・公式の文書は未確認）
+  //   12/18 運営「画質は極力下げずに 5MB 以下」：見た目が変わらない縮め方から順に試し、収まった所で止める。縦横を下げるのは最後
+  //     ① そのまま（ブラウザの PNG）
+  //     ② 自前の PNG（行ごとに一番縮む前処理を選ぶ＋圧縮）＋透明な所の色の情報を消す（見た目は同じ＝透明の所は見えない）
+  //     ③ 色の細かさを 1段落とす（各色 256段→128段＝1段の差 2/255）④ 2段落とす（64段＝差 4/255）。透明の度合いは落とさない（人のふち・刀のふち）
+  //     ⑤ それでも超える時だけ、④のまま縦横を 5% ずつ下げ、収まる一番大きい所で止める（縦横の比 7:8 はそのまま）
+  //   WebP は工房の頁が受け付けるか分からないので使わない（PNG のまま）。圧縮の強さ：ブラウザの CompressionStream（deflate）は強さを選べない（既定の強さ）
+  var SAVE_MAX=4.5*1024*1024;
+  var CRC=null; function crc32(b,c){ if(!CRC){ CRC=new Int32Array(256); for(var n=0;n<256;n++){ var k=n; for(var j=0;j<8;j++) k=k&1?0xEDB88320^(k>>>1):k>>>1; CRC[n]=k; } } for(var i=0;i<b.length;i++) c=CRC[(c^b[i])&255]^(c>>>8); return c; }
+  function chunk(type,data){ var out=new Uint8Array(12+data.length), dv=new DataView(out.buffer); dv.setUint32(0,data.length); for(var i=0;i<4;i++) out[4+i]=type.charCodeAt(i); out.set(data,8);
+    dv.setUint32(8+data.length,(crc32(out.subarray(4,8+data.length),-1)^-1)>>>0); return out; }
+  async function encPng(c,bits){ var w=c.width, h=c.height, d=c.getContext('2d').getImageData(0,0,w,h).data, st=1<<(8-bits), hf=st>>1, mk=255&~(st-1), rs=w*4, raw=new Uint8Array(h*(rs+1)), pr=new Uint8Array(rs), cur=new Uint8Array(rs), tb=[0,1,2,3,4].map(function(){ return new Uint8Array(rs); });
+    for(var y=0;y<h;y++){ var o=y*rs;
+      for(var x=0;x<rs;x+=4){ var a=d[o+x+3]; if(!a){ cur[x]=cur[x+1]=cur[x+2]=cur[x+3]=0; continue; } for(var k=0;k<3;k++){ var v=d[o+x+k]; if(bits<8){ v=v+hf; if(v>255) v=255; v&=mk; } cur[x+k]=v; } cur[x+3]=a; }
+      var best=0, bs=Infinity;
+      for(var f=0;f<5;f++){ var t=tb[f], sum=0;
+        for(var i=0;i<rs;i++){ var A=i>=4?cur[i-4]:0, Bv=pr[i], C=i>=4?pr[i-4]:0, p;
+          if(f===0) p=0; else if(f===1) p=A; else if(f===2) p=Bv; else if(f===3) p=(A+Bv)>>1; else { var q=A+Bv-C, pa=Math.abs(q-A), pb=Math.abs(q-Bv), pc=Math.abs(q-C); p=(pa<=pb&&pa<=pc)?A:(pb<=pc?Bv:C); }
+          var r=(cur[i]-p)&255; t[i]=r; sum+=r<128?r:256-r; if(sum>=bs) break; }
+        if(sum<bs){ bs=sum; best=f; } }
+      raw[y*(rs+1)]=best; raw.set(tb[best],y*(rs+1)+1); var sw=pr; pr=cur; cur=sw;
+      if((y&255)===255) await new Promise(function(ok){ setTimeout(ok,0); }); }   // 画面を止めない
+    var z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+    var hd=new Uint8Array(13), dv=new DataView(hd.buffer); dv.setUint32(0,w); dv.setUint32(4,h); hd[8]=8; hd[9]=6;
+    return new Blob([new Uint8Array([137,80,78,71,13,10,26,10]),chunk('IHDR',hd),chunk('IDAT',z),chunk('IEND',new Uint8Array(0))],{ type:'image/png' }); }
+  function scaled(src,k){ var u=Math.max(1,Math.floor(src.width/7*k)), c=document.createElement('canvas'); c.width=7*u; c.height=8*u; var x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(src,0,0,c.width,c.height); return c; }
+  async function fitPng(f,max){ max=max||SAVE_MAX; var log=[], res=function(b,w,h,how,bits,k){ return { blob:b, w:w, h:h, how:how, bits:bits, k:k, tries:log.length, log:log }; };
+    log.push(['そのまま',f.blob.size]); if(f.blob.size<=max) return res(f.blob,f.w,f.h,'そのまま',8,1);
+    for(var bits=8;bits>=6;bits--){ var b=await encPng(f.canvas,bits); log.push(['自前の PNG・色 '+(1<<bits)+'段',b.size]); if(b.size<=max) return res(b,f.w,f.h,bits===8?'自前の PNG':'色を '+(1<<bits)+'段に',bits,1); }
+    // 縦横は 5% ずつ。最後の大きさから見込んで、その1段上から試す（収まる一番大きい所で止める）
+    var k0=Math.sqrt(max/b.size), n=Math.max(1,Math.ceil(Math.log(k0)/Math.log(0.95))-1);
+    for(;n<80;n++){ var k=Math.pow(0.95,n), c=scaled(f.canvas,k), b2=await encPng(c,6); log.push(['縦横 '+Math.round(k*100)+'%',b2.size]); if(b2.size<=max) return res(b2,c.width,c.height,'縦横を '+Math.round(k*100)+'% に',6,k); }
+    var c2=scaled(f.canvas,0.05); return res(await encPng(c2,6),c2.width,c2.height,'最後の守り',6,0.05); }   // 必ず収まる
   $('bDone').onclick=async function(){
     // 本物：できあがりを置き場に上げ、その住所を QR にする。見本では上げない
     $('bDone').disabled=true; var t0=performance.now(), W=waiter();
     try{ var f=await finalPng(function(p,lab){ W.set(p,lab); }); W.done(); S.final=f; S.finalMs=Math.round(performance.now()-t0); tm('出来上がり '+f.w+'x'+f.h+' '+(S.finalMs/1000).toFixed(2)+'秒');
       var m=$('mn').getContext('2d'); m.clearRect(0,0,224,256); m.drawImage(f.canvas,0,0,224,256); }
-    catch(e){ W.done(); $('bDone').disabled=false; tm('失敗：'+(e&&e.message||e)); alert('できあがりを作れませんでした（'+(e&&e.message||e)+'）'); return; }
+    catch(e){ W.done(); $('bDone').disabled=false; tm('失敗：'+(e&&e.message||e)); alert(T('finalFail')+'（'+(e&&e.message||e)+'）'); return; }
     $('bDone').disabled=false;
     S.saved=false; koboMsg('',''); koboGo(null); show(3); qrMake(f.blob);
+    S.saveP=fitPng(f).then(function(x){ S.saveF=x; window.__save={ w:x.w, h:x.h, size:x.blob.size, tries:x.tries, full:f.blob.size, how:x.how, bits:x.bits, k:x.k, log:x.log }; tm('保存の物 '+x.w+'x'+x.h+' '+(x.blob.size/1048576).toFixed(2)+'MB（'+x.how+'）'); return x; });   // 画面は先に出し、保存する物は後ろで用意
   };
   // 12/16 台帳10番：できあがりを置き場（final/）に上げ、2週間の期限つきリンクを QR にして左に出す。画面は先に出し、QR は後から（待たせない）
   //   置き場につないでいない端末（合言葉なし）は QR を出さない（今までどおり［保存する］だけ）
   var QRN=0, QR_ON=true;   // 2026-12-18 運営「QRいいよ」：リンクを知っている人は見られる・期限なし・2週間で写真を消すと使えなくなる。切る時は false
   async function qrMake(blob){ var my=++QRN, side=$('qrSide'); if(!QR_ON || !(K && K.isIn())){ side.hidden=true; return; }
-    side.hidden=false; $('qrWait').hidden=false; $('qrWait').textContent='QR を作っています…'; var x=$('qrc').getContext('2d'); x.clearRect(0,0,448,448);
+    side.hidden=false; $('qrWait').hidden=false; $('qrWait').textContent=T('qrMaking'); var x=$('qrc').getContext('2d'); x.clearRect(0,0,448,448);
     try{ var key=''; if(CARD){ var m=/^raw\/\d+_([a-z0-9-]+)\.jpg$/.exec(CARD); key=m?m[1]:''; }
       var name=await K.putFinal(blob,key); if(my!==QRN) return; var url=await K.sign(name); if(my!==QRN) return;
       S.finalName=name; S.finalUrl=url; var q=qrcode(0,'M'); q.addData(url); q.make();
       var n=q.getModuleCount(), m4=4, cell=448/(n+2*m4); x.fillStyle='#fff'; x.fillRect(0,0,448,448); x.fillStyle='#000';
       for(var r=0;r<n;r++) for(var c=0;c<n;c++) if(q.isDark(r,c)) x.fillRect(Math.floor((c+m4)*cell),Math.floor((r+m4)*cell),Math.ceil(cell),Math.ceil(cell));
       $('qrWait').hidden=true; window.__qr={ url:url, name:name, modules:n }; }
-    catch(e){ if(my!==QRN) return; $('qrWait').textContent='QR を作れませんでした（'+(e&&e.message||e)+'）。［保存する］を使ってください'; window.__qr={ error:String(e&&e.message||e) }; } }
+    catch(e){ if(my!==QRN) return; $('qrWait').textContent=T('qrFail')+'（'+(e&&e.message||e)+'）'; window.__qr={ error:String(e&&e.message||e) }; } }
   // 12/18 台帳13番：クリエイト工房へ。工房の頁でカメラロールから写真を選んで送る（このタブレットからは送らない）
   //   先に［保存する］で写真に入れてあること（前に押したら注意だけ・勝手に保存しない）→ 工房の QR を読む → 開く先の頭を見せて［開く］
   function koboMsg(t,k){ var m=$('koboMsg'); m.textContent=t; m.className='kobm'+(k?' '+k:''); m.hidden=!t; }
   function koboGo(t){ $('kGoU').textContent=t?t.head:''; $('kGoOpen').href=t?t.url:'#'; $('kGo').hidden=!t; }
   var KOBO=false;
   $('bKobo').onclick=async function(){ if(KOBO || !S.final) return;
-    if(!S.saved){ koboMsg('先に［保存する］で写真をタブレットに入れてください','kng'); return; }
+    if(!S.saved){ koboMsg(T('koboSaveFirst'),'kng'); return; }
     if(!window.JFQRBand || !window.JFKobo){ koboMsg('QR を読む部品を読めませんでした','kng'); return; }
     koboMsg('',''); KOBO=true; var t;
-    try{ t=await JFQRBand.scan({ title:'クリエイト工房の QR を読む', parse:JFKobo.parse, alt:'' }); }catch(e){ koboMsg(e.message,'kng'); }
+    try{ t=await JFQRBand.scan({ title:T('koboScan'), parse:JFKobo.parse, alt:'' }); }catch(e){ koboMsg(e.message,'kng'); }
     KOBO=false; if(!(t && t.url)) return;
     // 12/18 運営「QR を読むと送るサイトが開くから、そこからアップロードでいい」：読んだらすぐ工房の頁を開く。開けなかった（ポップアップが止められた）時だけ［開く］の窓を出す
     var w=null; try{ w=window.open(t.url,'_blank'); if(w){ try{ w.opener=null; }catch(e){} } }catch(e){ w=null; }   // 'noopener' を付けると戻り値が必ず null になるので、開いた後に切る
-    if(!w) koboGo(t); else koboMsg('工房の画面で、いま保存した写真を選んで送ってください',''); };
+    if(!w) koboGo(t); else koboMsg(T('koboOpen'),''); };
   $('kGoOpen').onclick=function(){ setTimeout(function(){ koboGo(null); },0); };   // 開くのはリンクそのもの（新しい画面）
   $('kGoX').onclick=function(){ koboGo(null); };
-  $('bFix').onclick=function(){ show(2); };
+  // 12/20 ［仕上げに戻る］は外した。戻るは左上の［もどる］（$('back')）1つ
   // 保存：iPad は共有の窓（写真に保存・AirDrop）。出せない端末はそのまま落とす
-  $('bSave').onclick=async function(){ var f=S.final; if(!f) return;
+  $('bSave').onclick=async function(){ if(!S.final) return; var f=S.saveF || (S.saveP ? await S.saveP : S.final);   // 12/18 5MB の限りに収めた物
     var d=new Date(), p=function(x){ return (x<10?'0':'')+x; };
     var nm='samurai_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.png';
     var file=new File([f.blob],nm,{ type:'image/png' });
@@ -557,22 +706,39 @@
   function kShow(){ var on=!!(K && K.isIn()); $('kOut').hidden=on; $('kOn').hidden=!on; numShow(); if(on && !swept){ swept=true; K.sweep().catch(function(){ swept=false; }); } }
   function numShow(){ $('numv').textContent=NUMV||'—'; $('numv').classList.toggle('empty',!NUMV); [].forEach.call($('pad').children,function(b){ b.disabled=kOpen || (b.dataset.k==='go' && !NUMV); }); }
   async function kOpenNum(){ if(!NUMV || kOpen) return; kOpen=true; numShow(); $('err').hidden=true;
-    try{ var all=await K.findAll(NUMV);
-      if(!all.length) throw new Error(NUMV+' の写真はまだありません。番号と、2階で上げたかを確かめてください');
+    try{ var all=await K.findAllX(NUMV);
+      if(!all.length) throw new Error(T('noPhotoNum',{ n:NUMV }));
       PICKNUM=NUMV; NUMV='';
-      if(all.length===1) await kOpenOne(all[0].name); else await kPickShow(all,false); }
+      await kGroup(all); }
     catch(e){ $('err').textContent=e.message; $('err').hidden=false; if(!K.isIn()) kShow(); }
     kOpen=false; numShow(); }
-  // 12/15 運営「1つのバーコードで複数写真を上げたい」：その番号の写真が2枚以上なら、並べて1枚選ぶ。終えたら残りをまた出す
-  var PICKNUM='';
-  async function kOpenOne(name){ var blob=await K.get(name); CARD=name; await run(new File([blob],'g.jpg',{ type:'image/jpeg' }), name); }
-  async function kPickShow(all,after){
-    $('kPickT').textContent=after ? 'この組の写真が、あと '+all.length+' 枚あります。次にデザインする写真を選んでください' : 'この組の写真が '+all.length+' 枚あります。デザインする写真を選んでください';
+  // 12/15 運営「1つのバーコードで複数写真を上げたい」：その番号の写真が2枚以上なら並べる。終えたら残りをまた出す
+  //   12/18 運営「複数枚の写真を選べない」：チェックで選ぶ（5枚まで・初めは全部に印）→ 選んだ全部を人のレイヤーに（1枚目が主の人）
+  var PICKNUM='', PK=null;
+  async function kGroup(all){ all.forEach(function(g){ prep(g.name); });   // 12/18 組が分かった時点で、後ろで切り抜きを始めておく（開いた時は出すだけ）
+    if(all.length===1) await kOpenMany([all[0].name]); else kPickShow(all,false); }
+  async function kOpenMany(names){ CARD=names[0]; await run(null, names[0], names.slice(1)); }
+  async function kOpenOne(name){ await kOpenMany([name]); }
+  function kPickDraw(){ var n=PK.sel.length; $('kPickGo').textContent=T(PK.add?'pickAddGo':'pickGo',{ n:n }); $('kPickGo').disabled=!n;
+    [].forEach.call($('kPickG').children,function(b){ b.setAttribute('aria-pressed',PK.sel.indexOf(b.dataset.n)>=0); }); }
+  function kPickShow(all,after,add){
+    var max=add ? Math.max(1,EXMAX-1-S.ex.length) : EXMAX;
+    PK={ all:all, add:!!add, max:max, sel:all.slice(0,max).map(function(g){ return g.name; }) };
+    ADDMODE=!!add;
+    $('kPickT').textContent=add ? T('pickAdd',{ m:max }) : after ? T('pickAfter',{ n:all.length }) : T('pickT',{ n:all.length, m:max });
+    $('kPickE').hidden=true;
     var G=$('kPickG'); G.innerHTML=''; $('kPick').hidden=false;
-    all.forEach(function(g,i){ var b=document.createElement('button'); b.setAttribute('aria-label',(i+1)+' 枚目'); b.innerHTML='<b>'+(i+1)+'</b>'; G.appendChild(b);
+    all.forEach(function(g,i){ prep(g.name); var b=document.createElement('button'); b.type='button'; b.dataset.n=g.name; b.setAttribute('aria-label',T('nth',{ n:i+1 })); b.innerHTML='<b>'+(i+1)+'</b><i></i>'; G.appendChild(b);
       K.get(g.name).then(function(bl){ var im=new Image(); im.alt=''; im.src=URL.createObjectURL(bl); b.insertBefore(im,b.firstChild); },function(){});
-      b.onclick=async function(){ if(kOpen) return; $('kPick').hidden=true; kOpen=true; numShow(); $('err').hidden=true;
-        try{ await kOpenOne(g.name); }catch(e){ $('err').textContent=e.message; $('err').hidden=false; } kOpen=false; numShow(); }; }); }
+      b.onclick=function(){ var k=PK.sel.indexOf(g.name); $('kPickE').hidden=true;
+        if(k>=0) PK.sel.splice(k,1); else if(PK.sel.length>=PK.max){ $('kPickE').textContent=T('pickMax',{ m:PK.max }); $('kPickE').hidden=false; } else PK.sel.push(g.name);
+        kPickDraw(); }; });
+    kPickDraw(); }
+  $('kPickGo').onclick=async function(){ if(!PK || !PK.sel.length || kOpen) return;
+    var order=PK.all.map(function(g){ return g.name; }).filter(function(n){ return PK.sel.indexOf(n)>=0; }), add=PK.add; $('kPick').hidden=true; ADDMODE=false;
+    if(add){ for(var i=0;i<order.length && 1+S.ex.length<EXMAX;i++) await addPhoto(null,order[i]); return; }
+    kOpen=true; numShow(); $('err').hidden=true;
+    try{ await kOpenMany(order); }catch(e){ $('err').textContent=e.message; $('err').hidden=false; } kOpen=false; numShow(); };
   var ADDMODE=false; // 12/16 写真を足す時も同じ窓を使う（閉じても組は終えない）
   $('kPickX').onclick=function(){ $('kPick').hidden=true; if(ADDMODE){ ADDMODE=false; return; } PICKNUM=''; };
   $('pad').onclick=function(e){ var b=e.target.closest('button'); if(!b || b.disabled) return; var k=b.dataset.k;
@@ -593,12 +759,32 @@
     finally{ $('kPair').disabled=false; } };
 
   $('home').hidden = new URLSearchParams(location.search).get('from')!=='kiosk';
-  $('bNext').onclick=function(){ if(CARD){ var nm=CARD, pn=PICKNUM; CARD=null; K.done(nm).then(function(){ if(!pn) return; return K.findAll(pn).then(function(rest){ rest=rest.filter(function(x){ return x.name!==nm; }); if(rest.length) kPickShow(rest,true); else PICKNUM=''; }); },function(e){ $('err').textContent='前のお客さまの写真を「終わり」にできませんでした（'+e.message+'）'; $('err').hidden=false; }); }
-    QRN++; $('qrSide').hidden=true; S.saved=false; S.finalName=S.finalUrl=null; koboMsg('',''); koboGo(null);
-    ER=null; CUTS=[]; brushOff(); vzReset(); S.sel=null; S.ex=[]; $('itC').disabled=false; $('pvw').classList.remove('erase'); moveReset(); S.cut=null; S.final=null; S.d='a'; S.c='red'; mark('cc','c'); show(1); };
+  // 12/18 運営「デザインが終わったらリセット」：デザイン・色・フィルター・レイヤー（並び・隠す・位置）・文字・足した写真・消しゴムを全部初めに戻す。写真を開く時にも同じ物を通す
+  function resetAll(){ QRN++; $('qrSide').hidden=true; S.saved=false; S.final=null; S.saveF=null; S.saveP=null; S.finalName=S.finalUrl=null; koboMsg('',''); koboGo(null);
+    if(BR.on) brushOff(); BR.mode='e'; BR.size=24; $('brS').value='24'; ER=null; CUTS=[]; vzReset(); S.sel=null; S.ex=[]; S.tx=[]; TXE=null; TXD={ font:'bold', col:null }; $('txIn').value='';
+    $('itC').disabled=false; $('pvw').classList.remove('erase'); $('pvd').getContext('2d').clearRect(0,0,525,600); S.cut=null; S.d='a'; S.c='red'; S.filter='plane'; S.pos=JFSam.TPL.a.pos; S.size='big'; mark('cc','c');
+    if(SH) sheet(null); $('menu').hidden=true; S.adj=JFSam.ADJ0(); UNDO=[]; REDO=[]; NUD=null; histBtns(); }
+  $('bNext').onclick=function(){ var used=usedNames(), pn=PICKNUM; CARD=null;
+    if(used.length){ Promise.all(used.map(function(n){ return K.done(n); })).then(function(){ used.forEach(function(n){ delete PREP[n]; }); if(!pn) return; return K.findAllX(pn).then(function(rest){ rest=rest.filter(function(x){ return used.indexOf(x.name)<0; }); if(rest.length) kPickShow(rest,true); else PICKNUM=''; }); },function(e){ $('err').textContent='前のお客さまの写真を「終わり」にできませんでした（'+e.message+'）'; $('err').hidden=false; }); }
+    resetAll(); show(1); };
 
   // 試験用（見本だけ）：o = { d, c, filter, pos, size, full } の仕上げを PNG で返す（pos・size を省くとデザインの初めの値）
   kShow();
+  // ---- 12/18 5言語（運営）：館内案内から入った時は館内案内の言語（?lang=）。単独で開いた時だけ上の帯の端に小さな切り替え ----
+  if(window.JFT){ JFT.apply();
+    if(window.top===window){ var sel=$('lng'); JFT.LANGS.forEach(function(l){ var o=document.createElement('option'); o.value=l.code; o.textContent=l.short+' '+l.native; sel.appendChild(o); }); sel.value=JFT.lang(); $('lngBox').hidden=false;
+      sel.onchange=function(){ JFT.set(sel.value); }; }
+    document.documentElement.lang=JFT.lang();
+    // 言語を変えた時：作ってから出す文言（デザインの見本の札・レイヤー・板の題・消しゴムの帯・文字の板）を作り直す。打っている文字や選んだ物はそのまま
+    JFT.on(function(c){ document.documentElement.lang=c; if(S.cut) designs(); if(SH){ $('shT').textContent=T({ D:'dDesign', C:'dColor', F:'dFilter', L:'dLayer', X:'dText' }[SH]); if(SH==='L') layers(); if(SH==='X') txButtons(); } if(PK && !$('kPick').hidden) kPickDraw(); eraseMsg(''); ui(); }); }
+  // ---- 12/18 全画面（運営「全画面じゃなくなっている」）----
+  //   ページとして開いた（ホーム画面に追加していない・館内案内の外へ出た）時は、ブラウザーの帯が出る。最初に触った時に全画面にし、抜けたら次に触った時にまた全画面にする
+  //   館内案内の中（iframe）では、館内案内が全画面のアプリなので何もしない（iframe の中から全画面にすると館内案内の帯まで消えるため）
+  (function(){ if(window.top!==window) return; var el=document.documentElement;
+    var inApp=function(){ try{ return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches; }catch(e){ return false; } };
+    function go(){ if(inApp() || document.fullscreenElement || !el.requestFullscreen) return; var p=el.requestFullscreen({ navigationUI:'hide' }); if(p && p.catch) p.catch(function(){}); }
+    document.addEventListener('pointerdown',go,true);
+    window.__fs=function(){ return { inApp:inApp(), fs:!!document.fullscreenElement }; }; })();
   window.__render=async function(o){ S.d=o.d||S.d; S.c=o.c||S.c; S.filter=o.filter||'plane'; S.pos=o.pos||JFSam.TPL[S.d].pos; S.size=o.size||'big';
     var t0=performance.now();
     if(o.full){ var f=await finalPng(); return { url:f.canvas.toDataURL('image/png'), w:f.w, h:f.h, ms:Math.round(performance.now()-t0) }; }
@@ -607,14 +793,25 @@
   $('kQr').onclick=async function(){ if(kOpen || !window.JFQRBand) return; var m=$('kQrErr'); m.hidden=true; $('err').hidden=true;
     var r; try{ r=await JFQRBand.scan(); }catch(e){ m.textContent=e.message; m.hidden=false; return; }
     if(!r || kOpen) return; kOpen=true; numShow(); $('kQr').disabled=true;
-    try{ var all=await K.findAll(r.key);
-      if(!all.length){ m.textContent='このリストバンドの写真はまだありません。2階で上げたばかりなら少し待ってもう一度読むか、下でバンドの番号を入れてください'; m.hidden=false; $('kOn').hidden=false; $('numv').scrollIntoView({ block:'center' }); }
-      else { PICKNUM=r.key; NUMV=''; if(all.length===1) await kOpenOne(all[0].name); else await kPickShow(all,false); } }
+    // 12/18 運営「QR が機能していない」：2階で番号だけ（予約外など）で上げた写真は名前に u{お客さまの番号} が無い → 館内のデータで同じ組のバンドの番号を引いて探し直す（findAllX）
+    try{ var all=await K.findAllX(r.key);
+      if(!all.length){ m.textContent=T('noPhotoQr'); m.hidden=false; $('kOn').hidden=false; $('numv').scrollIntoView({ block:'center' }); }
+      else { PICKNUM=r.key; NUMV=''; await kGroup(all); } }
     catch(e){ m.textContent=e.message; m.hidden=false; if(!K.isIn()) kShow(); }
     kOpen=false; $('kQr').disabled=false; numShow(); };
   $('bNext').addEventListener('click',function(){ $('kQrErr').hidden=true; });
+  window.__state=function(){ return { d:S.d, c:S.c, filter:S.filter, ex:S.ex.length, tx:(S.tx||[]).map(function(x){ return x.s; }), o:S.adj&&S.adj.o||'', h:JSON.stringify(S.adj&&S.adj.h||{}), undo:UNDO.length, br:BR.mode+':'+BR.size, sheet:SH||'', sel:S.sel, card:CARD, pc:!!(window.__done&&window.__done.pc), prep:Object.keys(PREP).length }; };
   window.__adj=function(){ return { adj:JSON.parse(JSON.stringify(S.adj)), sel:S.sel, erase:!!(ER&&ER.on), undo:UNDO.length, redo:REDO.length, erased:!!(ER&&ER.cur!==ER.orig) }; };
   window.__rects=function(){ return rects(); }; window.__vz=function(){ return VZ; }; window.__br=function(){ return { on:BR.on, q:BR.q, mode:BR.mode, size:BR.size }; }; // 試験用（読むだけ）：人・文字・帯の今の四角と角度
+  window.__fit=async function(max){ var x=await fitPng(S.final,max), bm=await createImageBitmap(x.blob), c=document.createElement('canvas'); c.width=bm.width; c.height=bm.height; var g=c.getContext('2d'); g.drawImage(bm,0,0); var d=g.getImageData(0,0,c.width,c.height).data, tr=0; for(var i=3;i<d.length;i+=4) if(d[i]<255) tr++;
+    return { w:x.w, h:x.h, size:x.blob.size, tries:x.tries, trans:tr, type:x.blob.type, full:S.final.blob.size, fw:S.final.w, fh:S.final.h, how:x.how, bits:x.bits, log:x.log }; };
+  // 試験用：元と保存の物を、同じ所（割合 r＝[x,y,w,h]）で切り出して返す（目で比べる絵のため）
+  window.__cmp=async function(r){ var x=S.saveF||await S.saveP, bm=await createImageBitmap(x.blob), out=[];
+    [[S.final.canvas,S.final.w,S.final.h],[bm,x.w,x.h]].forEach(function(s){ var c=document.createElement('canvas'); c.width=600; c.height=Math.round(600*r[3]/r[2]*(s[2]/s[1])*(s[1]/s[2])); var g=c.getContext('2d'); g.imageSmoothingEnabled=false; g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
+      g.drawImage(s[0],r[0]*s[1],r[1]*s[2],r[2]*s[1],r[3]*s[2],0,0,c.width,c.height); out.push(c.toDataURL('image/png')); });
+    var a=S.final.canvas.getContext('2d').getImageData(0,0,S.final.w,S.final.h).data, c2=document.createElement('canvas'); c2.width=x.w; c2.height=x.h; c2.getContext('2d').drawImage(bm,0,0); var b=c2.getContext('2d').getImageData(0,0,x.w,x.h).data, mx=0, sum=0, n=0;
+    if(x.w===S.final.w){ for(var i=0;i<a.length;i+=4){ if(!a[i+3]) continue; for(var k=0;k<4;k++){ var dd=Math.abs(a[i+k]-b[i+k]); if(dd>mx) mx=dd; sum+=dd; n++; } } }
+    return { a:out[0], b:out[1], maxDiff:mx, meanDiff:n?sum/n:0, how:x.how, size:x.blob.size, full:S.final.blob.size, w:x.w, h:x.h }; };   // 試験用：保存の物を max 以下に縮めて、大きさ・透明の数を返す
   window.__person=function(f){ return JFSam.person(S.cut,f).toDataURL('image/png'); };
   window.__shot=async function(o){ if(o.d){ S.c=o.c||'red'; setTpl(o.d); mark('cc','c'); designs(); } if(o.filter){ S.filter=o.filter; [].forEach.call($('th').children,function(k){ k.setAttribute('aria-pressed', k.dataset.f===S.filter); }); } await paint(); return true; };
   window.__inPng=function(){ var c=document.createElement('canvas'); c.width=S.inImg.width; c.height=S.inImg.height; c.getContext('2d').putImageData(S.inImg,0,0); return c.toDataURL('image/png'); };

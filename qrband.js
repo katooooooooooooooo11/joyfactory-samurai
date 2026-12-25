@@ -4,7 +4,9 @@
    iPad の Safari には BarcodeDetector が無いので、どの端末も jsQR.js（jsQR 1.4.0・Apache-2.0）で読む。jsQR.js は［QR を読む］を押した時に初めて読む（画面を開く速さに響かせない）。 */
 (function(){
   'use strict';
-  var BAD='このQRは読めません';
+  // 12/18 言葉は i18n.js があればそちらから（タブレット・5言語）。2階のスマホ up.html は i18n.js を読まないので日本語のまま
+  var TT=function(k,ja){ var J=window.JFT; if(!J) return ja; var v=J.t(k); return v&&v!==k?v:ja; };
+  var BAD=TT('qrBad','このQRは読めません');
   // QR の文字 → { key:'u2817', id:2817, label:'QR 2817' }。読めない物は null
   function parse(text){
     if(typeof text!=='string') return null;
@@ -51,10 +53,10 @@
   function scan(o){
     o=o||{}; if(open) return open;
     style();
-    var box=document.createElement('div'); box.className='jqr'; box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true'); box.setAttribute('aria-label','QR を読む');
-    box.innerHTML='<div class="jqrb"><div class="jqrh"><b>'+(o.title||'リストバンドの QR を読む')+'</b><button class="jqrx" type="button" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'+
-      '<div class="jqrv"><video playsinline muted autoplay></video><i></i></div><p class="jqrt">QR を枠の中に入れてください</p><p class="jqre" hidden></p>'+
-      '<button class="big sec jqrc" type="button">やめる</button></div>';
+    var box=document.createElement('div'); box.className='jqr'; box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true'); box.setAttribute('aria-label',TT('qrRead','QR を読む'));
+    box.innerHTML='<div class="jqrb"><div class="jqrh"><b>'+(o.title||TT('qrT','リストバンドの QR を読む'))+'</b><button class="jqrx" type="button" aria-label="'+TT('close','閉じる')+'"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'+
+      '<div class="jqrv"><video playsinline muted autoplay></video><i></i></div><p class="jqrt">'+TT('qrIn','QR を枠の中に入れてください')+'</p><p class="jqre" hidden></p>'+
+      '<button class="big sec jqrc" type="button">'+TT('cancel','やめる')+'</button></div>';
     document.body.appendChild(box);
     var v=box.querySelector('video'), e=box.querySelector('.jqre'), stream=null, timer=0, alive=true, c=document.createElement('canvas'), x=c.getContext('2d',{ willReadFrequently:true });
     v.muted=true; v.setAttribute('playsinline',''); v.setAttribute('muted','');
@@ -73,7 +75,7 @@
       var cam=(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1280 }, height:{ ideal:720 } } }) : Promise.reject(new Error('no camera'));
       Promise.all([cam,loadLib()]).then(function(a){ stream=a[0]; if(!alive){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
         v.srcObject=stream; var pl=v.play(); if(pl && pl.catch) pl.catch(function(){}); tick(); },
-        function(err){ var alt=o.alt==null?'。番号で入れてください':o.alt, m=(err && /部品/.test(err.message)) ? err.message+alt : 'カメラを使えません'+alt;
+        function(err){ var alt=o.alt==null?TT('qrNum','。番号で入れてください'):o.alt, m=(err && /部品/.test(err.message)) ? err.message+alt : TT('qrNoCam','カメラを使えません')+alt;
           if(cam && cam.then) cam.then(function(s){ s.getTracks().forEach(function(t){ t.stop(); }); },function(){});
           end(null,new Error(m)); });
     });

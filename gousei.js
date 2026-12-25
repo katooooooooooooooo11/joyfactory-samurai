@@ -161,7 +161,7 @@
     P.dx = r[0]; P.dy = r[1]; P.dw = r[2]; P.dh = r[3]; P.scale = P0.scale * o.adj.p.s; return P;
   }
   function place0(cut, o, outW, outH) {
-    if (TPL[o.d].none) return placeNone(cut, outW, outH);
+    if (TPL[o.d].none) return placeNone(cut, outW, outH, o);
     if (TPL[o.d].group) return placeGroup(cut, TPL[o.d], outW, outH);
     var L = TPL[o.d], bb = cut.bbox || (cut.bbox = bbox(cut.rgba)), W = cut.rgba.width, pos = o.pos || L.pos;
     var sH = outH * L.h[o.size || 'big'] / bb.h, maxW = (pos === 'center' ? FIT.maxCenter : FIT.maxSide) * outW, sW = maxW / bb.w;
@@ -208,8 +208,10 @@
     return { scale: scale, dw: dw, dh: dh, dx: dx, dy: dy, title: [(outW - tw) / 2, m, tw, tw * ta], band: [(outW - bw) / 2, by, bw, bh] };
   }
   // なしの置き方：体の幅（人の高さの 3.5% より太い列。刀は数えない）を真ん中に、幅 8 割・高さ 9 割に収まる大きさ・足もとは下から 5%
-  function placeNone(cut, outW, outH) {
+  function placeNone(cut, outW, outH, o) {
     var bb = cut.bbox || (cut.bbox = bbox(cut.rgba)), W = cut.rgba.width, d = cut.rgba.data, thr = 0.035 * bb.h, bx0 = -1, bx1 = -1, x, y;
+    // 12/18 運営「なしの絵で人がはみ出している」：選ぶ所の見本の絵（o.fitAll）は、人の全体（刀・広げた腕も）が入る大きさで真ん中に
+    if (o && o.fitAll) { var sA = Math.min(0.92 * outW / bb.w, 0.92 * outH / bb.h); return { scale: sA, dw: bb.w * sA, dh: bb.h * sA, dx: (outW - bb.w * sA) / 2, dy: (outH - bb.h * sA) / 2 }; }
     for (x = bb.x; x < bb.x + bb.w; x++) { var cn = 0; for (y = bb.y; y < bb.y + bb.h; y++) if (d[(y * W + x) * 4 + 3] > 128) cn++; if (cn > thr) { if (bx0 < 0) bx0 = x; bx1 = x; } }
     if (bx0 < 0) { bx0 = bb.x; bx1 = bb.x + bb.w - 1; }
     var bodyW = bx1 - bx0 + 1, scale = Math.min(0.8 * outW / bodyW, 0.9 * outH / bb.h), dw = bb.w * scale, dh = bb.h * scale;
@@ -230,8 +232,32 @@
   function pRect(cut, o, id, outW, outH) { var c = pCut(cut, o, id), P = place(c, pOpt(o, id), outW, outH), a = id === 'p' ? (o.adj && o.adj.p) : (o.adj && o.adj[id]); return { P: P, c: c, r: [P.dx, P.dy, P.dw, P.dh], ang: (a && a.r) || 0, f: !!(a && a.f) }; }
   function drawPerson(ctx, cut, o, id, outW, outH) { var R = pRect(cut, o, id, outW, outH), src = person(R.c, o.filter || 'plane'); rotAt(ctx, R.r, R.ang, function () { ctx.drawImage(src, R.r[0], R.r[1], R.r[2], R.r[3]); }, R.f); }
 
+  // ---- 12/18 足した文字（運営の決め：自由に打てる文字）----
+  //   o.tx＝[{ id:'A'〜, s, font, hex }]・o.adj[id]＝動かした分（人と同じ形）。いつも一番手前に描く。大きさは画面の高さの割合なので、画面の絵（525x600）と書き出し（4200x4800）で同じ所に同じ大きさで入る
+  var TXF = { bold: ['900', '"Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif'], thin: ['300', '"Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif'],
+    min: ['700', '"Noto Serif JP","Noto Serif CJK JP","Hiragino Mincho ProN","Yu Mincho",serif'], fude: ['400', '"JF Fude","Noto Serif CJK JP",serif'] };
+  var TXF_IDS = ['bold', 'thin', 'min', 'fude'];
+  function txFont(f, px) { var a = TXF[f] || TXF.bold; return a[0] + ' ' + px + 'px ' + a[1]; }
+  var MC = null;
+  function txOf(o, id) { var L = o.tx || []; for (var i = 0; i < L.length; i++) if (L[i].id === id) return { t: L[i], i: i }; return null; }
+  // その文字の四角（画面の点）と角度。base＝動かす前
+  function txRect(o, id, outW, outH, base) {
+    var f = txOf(o, id); if (!f) return { r: [0, 0, 0, 0], ang: 0 };
+    var px = 0.075 * outH; if (!MC) MC = document.createElement('canvas').getContext('2d');
+    MC.font = txFont(f.t.font, px); var w = Math.max(px * 0.6, MC.measureText(f.t.s || ' ').width), h = px * 1.3;
+    var cx = outW / 2, cy = outH * (0.42 + 0.09 * (f.i % 5)), r = [cx - w / 2, cy - h / 2, w, h], a = base ? null : (o.adj && o.adj[id]);
+    return { r: adjRect(r, a, outW, outH), ang: (a && a.r) || 0, px: px * ((a && a.s) || 1), t: f.t };
+  }
+  function drawTexts(ctx, o, outW, outH) {
+    (o.tx || []).forEach(function (t) { if (!t.s) return; var R = txRect(o, t.id, outW, outH), r = R.r, cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2;
+      rotAt(ctx, r, R.ang, function () { ctx.save(); ctx.font = txFont(t.font, R.px); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = t.hex || '#E00010';
+        if (/^#?f{3,6}$/i.test(t.hex || '')) { ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = R.px * 0.08; }   // 白い字は明るい所でも読めるように薄い影
+        ctx.fillText(t.s, cx, cy); ctx.restore(); }); });
+  }
+  function compose(cut, o, outW, outH) { var c = compose0(cut, o, outW || W0, outH || H0); if (o.tx && o.tx.length) drawTexts(c.getContext('2d'), o, c.width, c.height); return c; }
+
   // 合成：o = { d:'a'〜'e', img: テンプレートの絵, front: 白い字だけの絵（b だけ）, filter, pos, size }
-  function compose(cut, o, outW, outH) {
+  function compose0(cut, o, outW, outH) {
     outW = outW || W0; outH = outH || H0;
     var L = TPL[o.d], c = document.createElement('canvas'); c.width = outW; c.height = outH;
     var ctx = c.getContext('2d'); if (!ctx) throw new Error('canvas を作れません（' + outW + 'x' + outH + '）');
@@ -303,5 +329,5 @@
       ctx.clip(); ctx.drawImage(src, P.dx, P.dy, P.dw, P.dh); ctx.restore(); }, R.f);
   }
 
-  root.JFSam = { pRect: pRect, persons: persons, GROUP_MIN: GROUP_MIN, ADJ0: ADJ0, objRects: objRects, isId: isId, place: place, FIT: FIT, TPL: TPL, COLORS: COLORS, FILTERS: FILTERS, filterPixels: filterPixels, person: person, compose: compose, bbox: bbox, W0: W0, H0: H0 };
+  root.JFSam = { txRect: txRect, txFont: txFont, TXF_IDS: TXF_IDS, pRect: pRect, persons: persons, GROUP_MIN: GROUP_MIN, ADJ0: ADJ0, objRects: objRects, isId: isId, place: place, FIT: FIT, TPL: TPL, COLORS: COLORS, FILTERS: FILTERS, filterPixels: filterPixels, person: person, compose: compose, bbox: bbox, W0: W0, H0: H0 };
 })(typeof window !== 'undefined' ? window : globalThis);

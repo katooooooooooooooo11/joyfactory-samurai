@@ -53,6 +53,7 @@
     catch(e){ throw new Error('つながりません。Wi-Fi を確かめてください'); }
     if(r.status===401 && !again && sess){ sess.exp=0; return drive(true); }   // 施設の接続が古い：新しくしてもう1回
     var j=await r.json().catch(function(){ return {}; });
+    if(r.status===401 && j.gate){ sess=null; save(null); throw new Error(j.error); }   // 2026-12-25 合言葉だけの接続を止めている時：覚えを捨てて、次に開いた時に入場券か QR でつなぎ直す
     if(r.status===401) throw new Error('つなぎ直してください（合言葉）');
     if(!r.ok || !j.at || !j.f) throw new Error(j.error||('置き場につなげませんでした（'+r.status+'）'));
     DT={ at:j.at, exp:+j.exp||Date.now()+3000000, f:j.f }; return DT;
@@ -115,18 +116,59 @@
     var p=j.appProperties||{}, beat=+((r.appProperties||{}).jfpc)||0;
     return { st:p.jfst||'', cut:p.jfst==='cut'?(p.jfcut||''):'', until:+p.jfu||0, pcOn:Date.now()-beat<PC_ON };
   }
+  // 12/18 店で見た直し：その写真より前に、PC がまだ切っていない写真（jfst が '' か 'pc'）が何枚あるか。PC は1枚ずつ古い順に切るので、待つ長さの目安にする
+  async function pcAhead(name){
+    var d=await drive(), me=parse(split(name).base), n=0, page='';
+    if(!me) return 0;
+    for(var k=0;k<20;k++){
+      var p=new URLSearchParams({ q:"'"+qs(d.f.raw)+"' in parents and trashed=false", fields:'nextPageToken,files(id,name,appProperties)', pageSize:'1000', spaces:'drive' }); if(page) p.set('pageToken',page);
+      var j=await (await gcall(DRV+'/drive/v3/files?'+p)).json();
+      (j.files||[]).forEach(function(o){ var g=o&&parse(o.name); if(!g || g.at>=me.at) return; var st=((o.appProperties||{}).jfst)||''; if(st===''||st==='pc') n++; });
+      if(!j.nextPageToken) break; page=j.nextPageToken;
+    }
+    return n;
+  }
   // PC の切り抜き（透明 PNG の Blob）を返す。無い時は null（タブレットで切る）。止めずに導く：
-  //   切ってある → すぐ返す／PC が止まっている・切れなかった → すぐ null／PC が動いていて、まだ・切っている途中 → o.wait ミリ秒まで待つ
+  //   切ってある → すぐ返す／PC が止まっている・切れなかった → すぐ null／PC が動いていて、まだ・切っている途中 → 待つ
+  //   待つ長さ：o.wait があればそれ。無ければ 1枚 PER ミリ秒 ×（前に並ぶ枚数＋1）・上限 WAITMAX（12/18 親：会社のPCは1枚40秒ほど）【仮置き】
+  //   待ちが切れた時は、もう一度だけ印を読み直してから null にする（切り終わった直後を取りこぼさない）
+  var PER=40000, WAITMAX=240000;
   async function pcCut(name,o){
-    o=o||{}; var wait=o.wait==null?45000:o.wait, every=o.every||2000, t0=Date.now();
+    o=o||{}; var every=o.every||2000, t0=Date.now(), wait=o.wait, ahead=0;
     for(;;){
       var s=await pcState(name);
       if(s.cut){ var r=await gcall(DRV+'/drive/v3/files/'+encodeURIComponent(s.cut)+'?alt=media',{ nf:'切り抜きが見つかりません' }); return r.blob(); }
       if(!s.pcOn || s.st==='fail') return null;
-      var el=Date.now()-t0; if(el+every>wait) return null;
-      if(o.onWait) o.onWait(el,s.st);
-      await new Promise(function(ok){ setTimeout(ok,every); });
+      if(wait==null){ try{ ahead=await pcAhead(name); }catch(e){ ahead=0; } wait=Math.min(WAITMAX,PER*(ahead+1)); }
+      var el=Date.now()-t0;
+      if(el>=wait){ var s2=await pcState(name); if(s2.cut){ var r2=await gcall(DRV+'/drive/v3/files/'+encodeURIComponent(s2.cut)+'?alt=media',{ nf:'切り抜きが見つかりません' }); return r2.blob(); } return null; }
+      if(o.onWait) o.onWait(el,s.st,wait,ahead);
+      await new Promise(function(ok){ setTimeout(ok,Math.min(every,Math.max(50,wait-el))); });
     }
+  }
+  // 12/18 店で見た直し（運営「片方入れたら、館内の管理コンソールからもう片方の番号が分かるはず」）：今日のリストバンドの番号とお客さまの番号のつなぎ（/api/samurai-band・番号だけ）
+  //   読めない時（館内のデータが無い日・つながらない）は [] ＝今まで通り
+  var BAPI=window.JF_SAM_BAND || API.replace(/samurai-drive$/,'samurai-band'), BC=null;
+  async function bands(){
+    if(BC && Date.now()-BC.t<60000) return BC.g;
+    try{ var tk=await token(), r=await fetch(BAPI,{ method:'POST', headers:{ Authorization:'Bearer '+tk }, cache:'no-store' }); if(!r.ok) return []; var j=await r.json(); var g=Array.isArray(j.g)?j.g:[]; BC={ t:Date.now(), g:g }; return g; }
+    catch(e){ return []; }
+  }
+  // 鍵（'7'・'u2817'）を、同じ組の全員の鍵に広げる（バンドの番号＋u お客さまの番号）。組が見つからない鍵はそのまま
+  async function expand(keys){
+    var ks=(keys||[]).map(norm).filter(Boolean), g=await bands(), out=ks.slice();
+    g.forEach(function(o){ var all=(o.seq||[]).map(String).concat((o.ids||[]).map(function(i){ return 'u'+i; }));
+      if(all.some(function(k){ return ks.indexOf(k)>=0; })) all.forEach(function(k){ if(out.indexOf(k)<0) out.push(k); }); });
+    return out;
+  }
+  function today(t){ return new Date((t==null?Date.now():t)+9*3600e3).toISOString().slice(0,10); }
+  // 番号で探す（見つからない時は、館内のデータで同じ組のほかの番号でも探す）。バンドの番号は毎日 1 から振り直すので、広げて探す時のバンドの番号は今日上げた写真だけ
+  async function findAllX(num){
+    var a=await findAll(num); if(a.length) return a;
+    var k0=norm(num); if(!k0) return [];
+    var ks=(await expand([k0])).filter(function(k){ return k!==k0; }); if(!ks.length) return [];
+    var td=today();
+    return (await groups()).filter(function(g){ return g.nums.some(function(k){ if(ks.indexOf(k)<0) return false; return /^u/.test(k) || today(g.at)===td; }); }).reverse();
   }
 
   // 12/15 番号の鍵：バンドの数字（'007'→'7'）か、QR で読んだお客さまの番号（'u2817'・qrband.js）。ファイル名に使える英小文字と数字だけ。使えない物は ''
@@ -183,7 +225,8 @@
     signOut:function(){ sess=null; save(null); DT=null; IDS={}; },
     putFinal:putFinal, sign:sign, LINK_SEC:LINK_SEC,
     norm:norm, groups:groups, find:find, findAll:findAll, put:put, get:get, done:done, keyPart:keyPart, names:names,
-    list:list, putTo:putTo, del:del, pcState:pcState, pcCut:pcCut, PC_ON:PC_ON,
+    list:list, putTo:putTo, del:del, pcState:pcState, pcCut:pcCut, pcAhead:pcAhead, PC_ON:PC_ON, PER:PER, WAITMAX:WAITMAX,
+    bands:bands, expand:expand, findAllX:findAllX,
     ago:function(t){ var m=Math.round((Date.now()-t)/60000); return m<1?'いま':m<60?m+'分前':m<1440?Math.floor(m/60)+'時間前':Math.floor(m/1440)+'日前'; }
   };
 })();

@@ -6,6 +6,10 @@
 <!-- 外へのつなぎを封じる：読み込み・通信は自分のサイトだけ（AI の部品が使われ方の数を Google に送るのを止める。写真も外に出ない） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: https://mqiekzblsscucxgstcov.supabase.co https://www.googleapis.com https://lighthearted-frangipane-05ee5a.netlify.app; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>侍の写真</title>
+<!-- 12/18 運営「全画面じゃなくなっている」：ホーム画面に追加した時は全画面で開く（manifest）・ページで開いた時は最初に触った時に全画面にする（main.js） -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#121820">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
 /* 12/14 Canva と同じ作り：画面は白・うすい灰色。上の帯だけ店の紺（#121820）、［次へ］は赤。選んでいる印は紫の枠（Canva と同じ） */
 :root{--bg:#F1F2F6;--sf:#fff;--sf2:#E7E9EE;--line:#DADDE3;--ink:#1A1D22;--ink2:#5F6873;--ac:#121820;--act:#22405C;--acs:#E3E8F0;--acl:#B8C2CF;--nv:#121820;--red:#D7141E;--sel:#8B3DFF;--selb:#F3EDFF;--selt:#5B21D6}
@@ -193,22 +197,55 @@ body.tab .grab,body.tab #shOk{display:none}
 body.tab .sh{justify-content:flex-start;margin:8px 0}
 body.tab #td{grid-template-columns:repeat(2,1fr)}
 body.tab #hMov{display:none}
+/* ---- 12/18 店のタブレットで見た直し ---- */
+/* 言語の切り替え（単独で開いた時だけ・①の上の帯の右） */
+.lng{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:0 6px;min-height:44px;color:#fff}
+.lng svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8}
+.lng select{min-height:36px;padding:0 6px;border:1px solid #3A4654;border-radius:8px;background:#1B232D;color:#fff;font:inherit;font-size:14px}
+body.s2 .lng{display:none!important}
+.ebar .it span{white-space:nowrap}
+/* 消しゴム：選んでいる方は塗りつぶし（前は薄い紫で分かりにくかった）・帯の頭に今の動き */
+.brh{margin:0 10px 0 6px;font-size:14px;font-weight:700;white-space:nowrap;color:var(--selt)}
+.brg{display:inline-flex;flex:none;border:1px solid #CCD0D6;border-radius:10px;overflow:hidden}
+#barBrush .brg .it{min-height:44px;padding:0 14px;border:0;border-radius:0;flex-direction:row;font-size:14px}
+#barBrush .brg .it+.it{border-left:1px solid #CCD0D6}
+#barBrush .brg .it[aria-pressed=true]{background:var(--sel);color:#fff}
+/* 文字の板 */
+.txin{display:block;width:100%;min-height:52px;padding:0 14px;border:2px solid var(--sel);border-radius:12px;font:inherit;font-size:18px;background:#fff;color:var(--ink)}
+.txl{margin:14px 0 6px;font-size:13px;font-weight:700;color:var(--ink2)}
+.txf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.txf button{min-height:52px;padding:0 8px;border:1px solid #CCD0D6;border-radius:10px;background:#fff;color:var(--ink);font-size:20px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txf button[aria-pressed=true]{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel);color:var(--selt)}
+.txc{flex-wrap:wrap;justify-content:flex-start;gap:6px}
+.txc button{min-width:56px}
+#shT2 .big{margin-top:16px}
+/* 写真を選ぶ窓：チェックで選ぶ（5枚まで） */
+.kpkg button[aria-pressed=true]{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel)}
+.kpkg button i{position:absolute;right:8px;top:8px;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.kpkg button[aria-pressed=true] i{background:var(--sel)}
+.kpkg button[aria-pressed=true] i::after{content:"";position:absolute;left:8px;top:3px;width:7px;height:14px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+#kPickGo{margin-bottom:10px}
+/* 12/18 運営「右上の［✓ 終える］が右端で切れる」：横置きで板を開くと、上の帯（矢印4つ＋道具＋終える）が残りの幅より長かった（フランス語 1194 幅で 127px はみ出し）
+   → 横置きでは上の帯の［レイヤー］を出さない（左の道具の帯と同じ物）・板を開いている間は矢印4つをしまう（板を閉じると戻る） */
+body.tab #itL2{display:none}
+body.tab.shon #nudge{display:none}
+body.tab #barSel,body.tab #barBrush{min-width:0}
 </style>
 </head>
 <body>
-<div class="bar"><button id="back" aria-label="もどる" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span class="bt">もどる</span></button><h1 id="ttl">侍の写真</h1><span class="st" id="st">1 / 3</span><button id="bUndo" class="ed" aria-label="元に戻す" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button><button id="bRedo" class="ed" aria-label="やり直す" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button><span class="sp ed"></span><button id="bMore" class="ed" aria-label="ほかの操作" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button><button id="bDone" class="next ed">次へ</button></div>
+<div class="bar"><button id="back" aria-label="もどる" data-ta="back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span class="bt" data-t="back">もどる</span></button><h1 id="ttl" data-t="title">侍の写真</h1><span class="st" id="st">1 / 3</span><label class="lng" id="lngBox" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><select id="lng" aria-label="Language"></select></label><button id="bUndo" class="ed" aria-label="元に戻す" data-ta="undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button><button id="bRedo" class="ed" aria-label="やり直す" data-ta="redo" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button><span class="sp ed"></span><button id="bMore" class="ed" aria-label="ほかの操作" data-ta="more" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button><button id="bDone" class="next ed" data-t="next">次へ</button></div>
 <!-- 右上の［…］の中：全部もどす -->
-<div class="menu" id="menu" hidden><button id="bEraseAll" disabled><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg>全部もどす</button></div>
+<div class="menu" id="menu" hidden><button id="bEraseAll" disabled><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg><span data-t="resetAll">全部もどす</span></button></div>
 <main>
   <!-- ① 写真を撮る・選ぶ -->
   <section class="step on" id="s1">
     <!-- 12/14 緑の物が消えた時だけ（切り抜いた直後）：切り抜いた絵の上で消えた所を赤く光らせる。止めない（このまま進めば今まで通り） -->
     <div id="lost" hidden>
       <div class="ph"><canvas id="lsc" class="chk"></canvas><canvas id="lsm"></canvas></div>
-      <p class="qrt">緑の物が消えています</p>
-      <p class="qrj">緑の物を下ろして、もう一度撮ってください</p>
-      <button class="big" id="bRe">撮り直す</button>
-      <button class="home" id="bGo">このまま進む ›</button>
+      <p class="qrt" data-t="lostT">緑の物が消えています</p>
+      <p class="qrj" data-t="lostJ">緑の物を下ろして、もう一度撮ってください</p>
+      <button class="big" id="bRe" data-t="retake">撮り直す</button>
+      <button class="home" id="bGo" data-t="goOn">このまま進む ›</button>
     </div>
     <!-- 12/14 2階のスマホで上げた写真を、札の番号で開く（置き場は kumo.js） -->
     <div id="kOut" hidden>
@@ -222,16 +259,16 @@ body.tab #hMov{display:none}
     </div>
     <!-- 12/15 1つのリストバンドに写真が何枚もある時：並べて1枚選ぶ（画面の真ん中） -->
     <div id="kOn" hidden>
-      <p class="lead">リストバンドの QR をカメラにかざしてください</p>
-      <button class="big" id="kQr"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><rect x="8" y="8" width="3" height="3"/><rect x="13" y="8" width="3" height="3"/><rect x="8" y="13" width="3" height="3"/><path d="M13 13h3v3"/></svg>QR を読む</button>
+      <p class="lead" data-t="qrLead">リストバンドの QR をカメラにかざしてください</p>
+      <button class="big" id="kQr"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><rect x="8" y="8" width="3" height="3"/><rect x="13" y="8" width="3" height="3"/><rect x="8" y="13" width="3" height="3"/><path d="M13 13h3v3"/></svg><span data-t="qrRead">QR を読む</span></button>
       <p class="err" id="kQrErr" hidden></p>
-      <p class="lead" style="margin-top:28px">QR が読めない時は、バンドの番号を入れてください</p>
+      <p class="lead" style="margin-top:28px" data-t="numLead">QR が読めない時は、バンドの番号を入れてください</p>
       <div class="numv empty" id="numv">—</div>
-      <div class="pad" id="pad"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="del" class="del" aria-label="1文字消す">消す</button><button data-k="0">0</button><button data-k="go" class="go">開く</button></div>
+      <div class="pad" id="pad"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="del" class="del" aria-label="1文字消す" data-ta="padDelA"><span data-t="padDel">消す</span></button><button data-k="0">0</button><button data-k="go" class="go"><span data-t="padGo">開く</span></button></div>
     </div>
     <div class="alt">
-    <button class="big sec" id="bShot"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>この端末で撮る</button>
-    <button class="big sec" id="bPick"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4"/></svg>撮った写真から選ぶ</button>
+    <button class="big sec" id="bShot"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-t="shot">この端末で撮る</span></button>
+    <button class="big sec" id="bPick"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4"/></svg><span data-t="pick">撮った写真から選ぶ</span></button>
     <input type="file" id="fShot" accept="image/*" capture="environment">
     <input type="file" id="fPick" accept="image/*">
     <input type="file" id="fAdd" accept="image/*" hidden><!-- 12/16 写真を足す（組の写真が無い時） -->
@@ -239,11 +276,11 @@ body.tab #hMov{display:none}
     <div class="ph jf-sk" id="ph" data-jfsk="" hidden><canvas id="phc"></canvas></div>
     <p class="err" id="err" hidden></p>
     <ul class="how">
-      <li><b>1</b>頭から足まで、刀の先まで入れて撮る</li>
-      <li><b>2</b>人のうしろは全部が緑になるように</li>
+      <li><b>1</b><span data-t="how1">頭から足まで、刀の先まで入れて撮る</span></li>
+      <li><b>2</b><span data-t="how2">人のうしろは全部が緑になるように</span></li>
     </ul>
     </div>
-    <a class="home" id="home" href="https://lustrous-fairy-39a621.netlify.app/world/samurai" hidden>館内案内にもどる</a>
+    <a class="home" id="home" href="https://lustrous-fairy-39a621.netlify.app/world/samurai" hidden data-t="home">館内案内にもどる</a>
     <a class="home" id="toAdmin" href="admin.html" style="width:max-content;margin:24px auto 0;padding:0 16px;font-size:13px;font-weight:400;color:var(--ink2)">管理</a>
   </section>
 
@@ -260,40 +297,51 @@ body.tab #hMov{display:none}
       <div class="nudge" id="nudge" hidden><button data-k="l" aria-label="左へ少し"><svg viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></svg></button><button data-k="u" aria-label="上へ少し"><svg viewBox="0 0 24 24"><path d="M12 20V4M6 10l6-6 6 6"/></svg></button><button data-k="d" aria-label="下へ少し"><svg viewBox="0 0 24 24"><path d="M12 4v16M6 14l6 6 6-6"/></svg></button><button data-k="r" aria-label="右へ少し"><svg viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button></div>
       <!-- 何も選んでいない時 -->
       <div class="ebar" id="barMain">
-        <button class="it" id="itD"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18"/></svg>デザイン</button>
-        <button class="it" id="itC"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/></svg>色</button>
-        <button class="it" id="itF"><svg viewBox="0 0 24 24"><circle cx="9" cy="10" r="5"/><circle cx="15" cy="14" r="5"/></svg>フィルター</button>
-        <button class="it" id="itErase" hidden><svg viewBox="0 0 24 24"><path d="M14 4l6 6-9 9H5v-6z"/><path d="M4 21h16"/></svg>なぞって消す</button>
-        <button class="it" id="itL1"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>レイヤー</button>
+        <button class="it" id="itD"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18"/></svg><span data-t="dDesign">デザイン</span></button>
+        <button class="it" id="itC"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/></svg><span data-t="dColor">色</span></button>
+        <button class="it" id="itF"><svg viewBox="0 0 24 24"><circle cx="9" cy="10" r="5"/><circle cx="15" cy="14" r="5"/></svg><span data-t="dFilter">フィルター</span></button>
+        <button class="it" id="itErase" hidden><svg viewBox="0 0 24 24"><path d="M14 4l6 6-9 9H5v-6z"/><path d="M4 21h16"/></svg><span data-t="dErase">なぞって消す</span></button>
+        <!-- 12/18 運営「［写真を足す］が分かりにくい」：レイヤーの板の一番下から、左の道具の帯へ（Canva の「アップロード」「テキスト」と同じ置き場） -->
+        <button class="it add" id="itAddP"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="14" height="13" rx="2"/><path d="M3 15l4-4 4 4 2-2 4 4"/><path d="M20 2v6M17 5h6"/></svg><span data-t="addPhoto">写真を足す</span></button>
+        <button class="it add" id="itAddT"><svg viewBox="0 0 24 24"><path d="M4 7V5h11v2M9.5 5v14M7 19h5"/><path d="M19 9v8M15 13h8"/></svg><span data-t="addText">文字を足す</span></button>
+        <button class="it" id="itL1"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span data-t="dLayer">レイヤー</span></button>
       </div>
       <!-- 人・文字・帯を選んでいる時 -->
       <div class="ebar" id="barSel" hidden>
-        <button class="it" id="itNudge" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>微調整</button>
-        <button class="it" id="itL2"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>レイヤー</button>
-        <button class="it" id="itHome"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg>元の位置</button>
-        <button class="it" id="itDel" hidden><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>削除</button>
-        <button class="it" id="itBr" hidden><svg viewBox="0 0 24 24"><path d="M14 4l6 6-9 9H5v-6z"/><path d="M4 21h16"/></svg>消しゴム</button><!-- 12/16 台帳20番 -->
-        <button class="it" id="itFlip" hidden><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M9 7L4 12l5 5z"/><path d="M15 7l5 5-5 5z"/></svg>左右反転</button>
-        <button class="ok" id="okSel" aria-label="選ぶのをやめる"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg><span class="tl">終える</span></button>
+        <button class="it" id="itNudge" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg><span data-t="nudge">微調整</span></button>
+        <button class="it" id="itL2"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span data-t="dLayer">レイヤー</span></button>
+        <button class="it" id="itHome"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg><span data-t="homePos">元の位置</span></button>
+        <button class="it" id="itTx" hidden><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span data-t="editText">文字を直す</span></button>
+        <button class="it" id="itDel" hidden><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span data-t="del">削除</span></button>
+        <button class="it" id="itBr" hidden><svg viewBox="0 0 24 24"><path d="M14 4l6 6-9 9H5v-6z"/><path d="M4 21h16"/></svg><span data-t="brush">消しゴム</span></button><!-- 12/16 台帳20番 -->
+        <button class="it" id="itFlip" hidden><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M9 7L4 12l5 5z"/><path d="M15 7l5 5-5 5z"/></svg><span data-t="flip">左右反転</span></button>
+        <button class="ok" id="okSel" aria-label="選ぶのをやめる"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg><span class="tl" data-t="finish">終える</span></button>
       </div>
       <!-- なぞって消す時（2人以上の写真だけ） -->
       <!-- 12/16 台帳20番：消しゴムの時（選んだ人をなぞって一部だけ消す・戻す） -->
       <div class="ebar" id="barBrush" hidden>
-        <button class="it" id="brE" aria-pressed="true">消す</button><button class="it" id="brR" aria-pressed="false">戻す</button>
-        <label class="brs">太さ<input type="range" id="brS" min="8" max="64" value="24" aria-label="消しゴムの太さ"></label>
-        <button class="ok" id="okBrush" aria-label="消しゴムを終える"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg><span class="tl">終える</span></button>
+        <!-- 12/18 運営「消しゴムで消したら戻せない」「［戻す］が分かりにくい」：言葉を［消す］／［消した所を戻す］に・選んでいる方を塗りつぶし・帯の頭に今の動きを1行 -->
+        <p class="brh" id="brH" data-t="brEh">なぞると消えます</p><span class="brg" role="group"><button class="it" id="brE" aria-pressed="true"><span data-t="brE">消す</span></button><button class="it" id="brR" aria-pressed="false"><span data-t="brR">消した所を戻す</span></button></span>
+        <label class="brs"><span data-t="brSize">太さ</span><input type="range" id="brS" min="8" max="64" value="24" aria-label="消しゴムの太さ" data-ta="brSize"></label>
+        <button class="ok" id="okBrush" aria-label="消しゴムを終える"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg><span class="tl" data-t="finish">終える</span></button>
       </div>
       <div class="ebar" id="barErase" hidden><p class="msg" id="ersMsg"></p><button class="ok" id="okErase" aria-label="なぞって消すを終える"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
     </div>
     <!-- 下から出る板：選ぶとすぐ写真に映る。［✓］で閉じる -->
     <div class="sheet" id="sheet" hidden>
       <div class="grab" id="grab"><i></i></div>
-      <div class="sh"><span id="shT"></span><button id="shOk" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
+      <div class="sh"><span id="shT"></span><button id="shOk" aria-label="閉じる" data-ta="close"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
       <div id="shD"><div class="grid" id="td"></div>
       </div>
-      <div id="shC"><div class="sw" id="cc"><button data-c="red" aria-pressed="true"><span class="dot" style="background:#E00010"></span>赤</button><button data-c="blue"><span class="dot" style="background:#0060E0"></span>青</button><button data-c="green"><span class="dot" style="background:#00A030"></span>緑</button></div></div>
+      <div id="shC"><div class="sw" id="cc"><button data-c="red" aria-pressed="true"><span class="dot" style="background:#E00010"></span><span data-t="cRed">赤</span></button><button data-c="blue"><span class="dot" style="background:#0060E0"></span><span data-t="cBlue">青</span></button><button data-c="green"><span class="dot" style="background:#00A030"></span><span data-t="cGreen">緑</span></button></div></div>
       <div id="shF"><div class="grid fl" id="th"></div></div>
       <div id="shL"></div>
+      <!-- 12/18 台帳（運営の決め：自由に打てる文字）：字の形・色・できた。打っている間は画面の文字だけを描き直す（欄は作り直さない） -->
+      <div id="shT2"><input type="text" id="txIn" class="txin" maxlength="30" data-tp="txPh" placeholder="ここに文字を入れてください" autocomplete="off" enterkeyhint="done">
+        <p class="txl" data-t="txFont">字の形</p><div class="txf" id="txF"></div>
+        <p class="txl" data-t="txColor">色</p><div class="sw txc" id="txC"></div>
+        <p class="err" id="txErr" hidden></p>
+        <button class="big" id="txOk" data-t="txOk">できた</button></div>
     </div>
   </section>
 
@@ -301,16 +349,17 @@ body.tab #hMov{display:none}
   <section class="step" id="s3"><div class="fin">
     <!-- 12/16 台帳10番：左に QR。お客さまのスマホで読むと、できた写真が開いて保存できる（リンクは2週間で切れる） -->
     <div class="qrside" id="qrSide" hidden>
-      <div class="qrbox"><canvas id="qrc" width="448" height="448" style="width:224px;height:224px" aria-label="できた写真を開く QR"></canvas><p class="qrw" id="qrWait">QR を作っています…</p></div>
-      <p class="qrt">スマホで読んで保存</p><p class="qrj">Scan to save · 2週間で消えます</p>
+      <div class="qrbox"><canvas id="qrc" width="448" height="448" style="width:224px;height:224px" aria-label="できた写真を開く QR"></canvas><p class="qrw" id="qrWait" data-t="qrMaking">QR を作っています…</p></div>
+      <p class="qrt" data-t="scanSave">スマホで読んで保存</p><p class="qrj" data-t="scanDays">2週間で消えます</p>
     </div>
     <div class="finr">
       <canvas class="mini chk" id="mn" width="224" height="256"></canvas>
-      <button class="big" id="bSave"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 19h14"/></svg>保存する</button>
-      <button class="big sec" id="bKobo">クリエイト工房に送る</button><!-- 12/16 台帳13番・12/18 工房の頁で写真を選ぶ形に -->
+      <button class="big" id="bSave"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 19h14"/></svg><span data-t="save">保存する</span></button>
+      <button class="big sec" id="bKobo" data-t="kobo">クリエイト工房に送る</button><!-- 12/16 台帳13番・12/18 工房の頁で写真を選ぶ形に -->
       <p class="kobm" id="koboMsg" hidden></p>
-      <button class="big" id="bNext">次のお客さまへ</button>
-      <button class="big sec" id="bFix">仕上げに戻る</button>
+      <!-- 12/20 運営「シンプルに」：主役（黒）は［保存する］だけ。［次のお客さまへ］は白で一番下。
+           ［仕上げに戻る］は外した（左上の［もどる］と同じ 2/3 へ戻る動き） -->
+      <button class="big sec" id="bNext" data-t="nextGuest">次のお客さまへ</button>
     </div>
   </div></section>
 </main>
@@ -318,15 +367,19 @@ body.tab #hMov{display:none}
 <div class="kpk" id="kPick" hidden><div class="kpkb">
   <p class="kpkt" id="kPickT"></p>
   <div class="kpkg" id="kPickG"></div>
-  <button class="big sec" id="kPickX">終える</button>
+  <p class="err" id="kPickE" hidden></p>
+  <!-- 12/18 運営「複数枚の写真を選べない」：チェックで選んで、選んだ全部を人のレイヤーに -->
+  <button class="big" id="kPickGo" disabled></button>
+  <button class="big sec" id="kPickX" data-t="finish">終える</button>
 </div></div>
 <!-- 12/18 台帳13番：工房の QR を読んだ後、開く前に1回だけ聞く（開く先の頭を見せる） -->
 <div class="kpk" id="kGo" hidden role="dialog" aria-modal="true" aria-labelledby="kGoT"><div class="kpkb kgo">
-  <p class="kpkt" id="kGoT">工房の画面で、いま保存した写真を選んでください</p>
-  <p class="kgou">開く先：<b id="kGoU"></b></p>
-  <a class="big" id="kGoOpen" href="#" target="_blank" rel="noopener noreferrer">開く</a>
-  <button class="big sec" id="kGoX">やめる</button>
+  <p class="kpkt" id="kGoT" data-t="koboGoT">工房の画面で、いま保存した写真を選んでください</p>
+  <p class="kgou"><span data-t="koboHead">開く先：</span><b id="kGoU"></b></p>
+  <a class="big" id="kGoOpen" href="#" target="_blank" rel="noopener noreferrer" data-t="open">開く</a>
+  <button class="big sec" id="kGoX" data-t="cancel">やめる</button>
 </div></div>
+<script src="i18n.js"></script>
 <script src="jfload.js"></script>
 <script src="kirinuki.js"></script>
 <script src="kieta.js"></script>
