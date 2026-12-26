@@ -28,7 +28,7 @@ const play=()=>{v.muted=false;v.currentTime=0;$('go').hidden=true;$('en').hidden
 $('ag').onclick=play;
 /* 開いたらすぐ無音で流す（音はスマホの決まりで押してから）。省電力などで流せない時は、表紙の絵とこのボタンが残る */
 /* 音：まず音ありで流してみる（許している端末ではそのまま鳴る）。断られたら無音で流し、画面のどこかに1回さわった時に頭から音ありで流し直す */
-/* さわった時に、映像と音を頭から同時に始める（12/26 加藤さん）。それまでは出だしの絵で待つ */
+/* さわった時に、映像と音を頭から同時に始める（12/26 運営）。それまでは出だしの絵で待つ */
 const first=ev=>{if($('go').hidden||ev.target.closest('a'))return;play()};for(const k of['pointerdown','touchend','keydown'])document.addEventListener(k,first,{passive:true});
 v.onended=v.ontimeupdate=()=>{if(v.duration&&v.currentTime>v.duration-1.6)$('en').hidden=$('go').hidden?false:true;if(v.ended&&!$('go').hidden){v.currentTime=0;v.play().catch(()=>{})}};
 $('mu').onclick=()=>{v.muted=!v.muted;$('mu').innerHTML=ic(v.muted);$('mu').setAttribute('aria-label',v.muted?'Sound on':'Sound off')};
