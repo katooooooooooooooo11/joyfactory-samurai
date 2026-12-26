@@ -4,8 +4,8 @@
 *{box-sizing:border-box;margin:0}[hidden]{display:none!important}body{font-family:system-ui,"Segoe UI",Roboto,"Hiragino Sans",sans-serif;background:#0c0c0f;color:#fff;-webkit-text-size-adjust:100%}
 a,button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}button{cursor:pointer;border:0}
 #st{position:relative;height:100svh;min-height:480px;overflow:hidden;background:#0c0c0f}#v{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}@media(min-aspect-ratio:7/10){#v{object-fit:contain}}
-#go{position:absolute;inset:0;z-index:5;width:100%;background:none;display:flex;align-items:flex-start;justify-content:center;padding:calc(20px + env(safe-area-inset-top)) 16px 0}
-@keyframes pu{50%{transform:scale(1.08)}}#go .t{animation:pu .6s ease-in-out infinite;display:flex;align-items:center;gap:10px;background:#fff;color:#e4002b;border-radius:999px;padding:15px 26px;font-size:20px;font-weight:900;box-shadow:0 4px 18px #0006}#go svg{width:26px}
+#go{position:absolute;inset:0;z-index:5;width:100%;background:#0003;display:grid;place-items:center;padding:16px}
+@keyframes pu{50%{transform:scale(1.07)}}#go .t{animation:pu .7s ease-in-out infinite;display:flex;align-items:center;gap:12px;background:#fff;color:#e4002b;border-radius:999px;padding:22px 40px;font-size:26px;font-weight:900;box-shadow:0 6px 24px #0008}#go svg{width:30px}
 .r{position:absolute;right:12px;z-index:4;width:48px;height:48px;border-radius:50%;background:#0c0c0fb0;display:grid;place-items:center;padding:0}.r svg{width:24px}#mu{top:calc(12px + env(safe-area-inset-top))}
 #en{position:absolute;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:4;display:grid;gap:10px;max-width:420px;margin-inline:auto}#en>*{border-radius:14px;padding:16px;font-weight:900;font-size:18px;text-align:center;text-decoration:none;background:#fff;color:#e4002b}#en>*+*{background:#0c0c0f;color:#fff}
 main{background:#fff;color:#0b1a3a;padding:34px 16px calc(34px + env(safe-area-inset-bottom))}main>*{max-width:760px;margin-inline:auto}
@@ -14,9 +14,9 @@ h2{font-size:clamp(28px,8vw,44px);font-weight:900;line-height:1.08;text-wrap:bal
 .c{margin-top:26px;font-size:13px;color:#5a6680;line-height:1.5}
 @media(min-width:700px){.g{grid-template-columns:repeat(4,1fr)}.b{grid-template-columns:1fr 1fr}}
 </style></head><body>
-<section id="st"><video id="v" src="mv.mp4?v=2" poster="poster.jpg" playsinline muted autoplay preload="auto" aria-label="Music video: samurai, calligraphy, karaoke recording and sewing at BROTHER JOYFACTORY TOKYO"></video>
+<section id="st"><video id="v" src="mv.mp4?v=2" poster="poster.jpg?v=3" playsinline preload="auto" aria-label="Music video: samurai, calligraphy, karaoke recording and sewing at BROTHER JOYFACTORY TOKYO"></video>
 <button id="mu" class="r" aria-label="Sound off" hidden></button><div id="en" hidden><a href="#in">What is this place? ↓</a><button id="ag">Play again</button></div>
-<button id="go" class="tap"><span class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h4l5 4v-13l-5 4z"/><path d="M16.500 9.500a4 4 0 0 1 0 5M19 7a8 8 0 0 1 0 10"/></svg>Tap for sound</span></button></section>
+<button id="go"><span class="t"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.500v15l13-7.500z"/></svg>Tap to play</span></button></section>
 <main id="in"><h2>Become a samurai. Record a song. Take it home.</h2>
 <div class="g"><figure><img src="samurai.jpg" alt="Guests in samurai costume in front of a big screen" loading="lazy"><figcaption>Samurai</figcaption></figure><figure><img src="shodo.jpg" alt="Guests writing a large kanji with a brush" loading="lazy"><figcaption>Calligraphy</figcaption></figure><figure><img src="karaoke.jpg" alt="A family singing in a recording booth" loading="lazy"><figcaption>Karaoke recording</figcaption></figure><figure><img src="sewing.jpg" alt="A family sewing with Japanese fabric" loading="lazy"><figcaption>Sewing</figcaption></figure></div>
 <div class="i"><p><b>2 min walk from Kyobashi Station</b>Exit 3 · 3-3-8 Kyobashi, Chuo-ku, Tokyo</p><p><b>13:30–21:00</b>Last entry 19:00 · Closed Wednesdays and some other days</p><p><b>Free Wi‑Fi inside</b>Entry ticket required · Ages 8+</p></div>
@@ -28,9 +28,7 @@ const play=()=>{v.muted=false;v.currentTime=0;$('go').hidden=true;$('en').hidden
 $('ag').onclick=play;
 /* 開いたらすぐ無音で流す（音はスマホの決まりで押してから）。省電力などで流せない時は、表紙の絵とこのボタンが残る */
 /* 音：まず音ありで流してみる（許している端末ではそのまま鳴る）。断られたら無音で流し、画面のどこかに1回さわった時に頭から音ありで流し直す */
-const quiet=()=>{v.muted=true;const p=v.play();p&&p.catch(()=>{})},loud=()=>{$('go').hidden=true;$('mu').hidden=false;$('mu').innerHTML=ic(false)};
-/* 映像は muted autoplay でさわらなくても始まる。その上で音ありを試し、断られたら無音に戻して流し続ける */
-try{v.muted=false;const p0=v.play();p0?p0.then(()=>{v.muted||v.paused?quiet():loud()},quiet):quiet()}catch(e){quiet()}
+/* さわった時に、映像と音を頭から同時に始める（12/26 加藤さん）。それまでは出だしの絵で待つ */
 const first=ev=>{if($('go').hidden||ev.target.closest('a'))return;play()};for(const k of['pointerdown','touchend','keydown'])document.addEventListener(k,first,{passive:true});
 v.onended=v.ontimeupdate=()=>{if(v.duration&&v.currentTime>v.duration-1.6)$('en').hidden=$('go').hidden?false:true;if(v.ended&&!$('go').hidden){v.currentTime=0;v.play().catch(()=>{})}};
 $('mu').onclick=()=>{v.muted=!v.muted;$('mu').innerHTML=ic(v.muted);$('mu').setAttribute('aria-label',v.muted?'Sound on':'Sound off')};
