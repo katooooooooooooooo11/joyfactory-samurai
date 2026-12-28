@@ -127,7 +127,7 @@ body.tab .numv{display:flex;align-items:center;justify-content:center;height:76p
 .pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .pad button{height:64px;padding:0;border-radius:12px;border:1px solid var(--acl);background:#fff;color:var(--ink);font:inherit;font-size:28px;font-weight:700;cursor:pointer}
 .pad button:disabled{opacity:.4;cursor:default}
-.pad .del{font-size:17px;color:var(--act)}
+.pad .del{margin:0;font-size:17px;color:var(--act)}
 .pad .go{border:0;background:var(--red);color:#fff;font-size:20px}
 #kQr{margin-top:12px} /* 12/15 リストバンドの QR で開く（qrband.js） */
 .alt{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
@@ -224,7 +224,7 @@ body.s2 .lng{display:none!important}
 .kpkg button i{position:absolute;right:8px;top:8px;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .kpkg button[aria-pressed=true] i{background:var(--sel)}
 .kpkg button[aria-pressed=true] i::after{content:"";position:absolute;left:8px;top:3px;width:7px;height:14px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
-#kPickGo{margin-bottom:10px}.kpkg button em{position:absolute;left:6px;bottom:6px;padding:2px 9px;border-radius:11px;background:rgba(18,24,32,.82);color:#fff;font-size:13px;font-style:normal;font-weight:700;white-space:nowrap}#kPickGo:disabled{background:#e6e9ee;color:#4a5563;cursor:default}
+.kdr{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:14px}.kdr button{position:relative;flex:0 0 118px;padding:0;border:3px solid var(--line);border-radius:12px;background:var(--sf2);overflow:hidden;cursor:pointer;font:inherit;color:var(--ink)}.kdr img{display:block;width:100%;aspect-ratio:7/8;object-fit:cover}.kdr em{position:absolute;left:6px;top:6px;padding:2px 9px;border-radius:11px;background:rgba(18,24,32,.82);color:#fff;font-size:13px;font-style:normal;font-weight:700;white-space:nowrap}.kdr em.now{background:var(--sel)}.kdr span{display:block;padding:5px 0 6px;font-size:15px;font-weight:700}#kPickG[hidden]{display:none}#bKeep{margin:0 4px 0 2px;padding:0 12px;border:1px solid rgba(255,255,255,.55);border-radius:10px;font-weight:700}#kPick:has(#kDr:not([hidden])) .kpkb{max-height:96vh;padding:14px 18px}#kPick:has(#kDr:not([hidden])) .kpkt{margin-bottom:8px}#kPick:has(#kDr:not([hidden])) .kpkg{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.drb{margin:0 0 18px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:15px;line-height:1.5}.drb p{margin:0}.drb .drm{font-weight:700}.drb p+p:not([hidden]){margin-top:4px}#kPickGo{margin-bottom:10px}.kpkg button em{position:absolute;left:6px;bottom:6px;padding:2px 9px;border-radius:11px;background:rgba(18,24,32,.82);color:#fff;font-size:13px;font-style:normal;font-weight:700;white-space:nowrap}#kPickGo:disabled{background:#e6e9ee;color:#4a5563;cursor:default}
 /* 12/18 運営「右上の［✓ 終える］が右端で切れる」：横置きで板を開くと、上の帯（矢印4つ＋道具＋終える）が残りの幅より長かった（フランス語 1194 幅で 127px はみ出し）
    → 横置きでは上の帯の［レイヤー］を出さない（左の道具の帯と同じ物）・板を開いている間は矢印4つをしまう（板を閉じると戻る） */
 body.tab #itL2{display:none}
@@ -233,7 +233,7 @@ body.tab #barSel,body.tab #barBrush{min-width:0}
 </style>
 </head>
 <body>
-<div class="bar"><button id="back" aria-label="もどる" data-ta="back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span class="bt" data-t="back">もどる</span></button><h1 id="ttl" data-t="title">侍の写真</h1><span class="st" id="st">1 / 3</span><label class="lng" id="lngBox" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><select id="lng" aria-label="Language"></select></label><button id="bUndo" class="ed" aria-label="元に戻す" data-ta="undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button><button id="bRedo" class="ed" aria-label="やり直す" data-ta="redo" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button><span class="sp ed"></span><button id="bMore" class="ed" aria-label="ほかの操作" data-ta="more" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button><button id="bDone" class="next ed" data-t="next">次へ</button></div>
+<div class="bar"><button id="back" aria-label="もどる" data-ta="back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span class="bt" data-t="back">もどる</span></button><h1 id="ttl" data-t="title">侍の写真</h1><span class="st" id="st">1 / 3</span><label class="lng" id="lngBox" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><select id="lng" aria-label="Language"></select></label><button id="bUndo" class="ed" aria-label="元に戻す" data-ta="undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button><button id="bRedo" class="ed" aria-label="やり直す" data-ta="redo" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button><span class="sp ed"></span><button id="bMore" class="ed" aria-label="ほかの操作" data-ta="more" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button><button id="bKeep" class="ed" style="display:none" data-t="keep">一時保存</button><button id="bDone" class="next ed" data-t="next">次へ</button></div>
 <!-- 右上の［…］の中：全部もどす -->
 <div class="menu" id="menu" hidden><button id="bEraseAll" disabled><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg><span data-t="resetAll">全部もどす</span></button></div>
 <main>
@@ -247,6 +247,8 @@ body.tab #barSel,body.tab #barBrush{min-width:0}
       <button class="big" id="bRe" data-t="retake">撮り直す</button>
       <button class="home" id="bGo" data-t="goOn">このまま進む ›</button>
     </div>
+    <!-- 12/28 作りかけ：数だけ出す（前のお客さまの絵は出さない） -->
+    <div class="drb" id="drBox" hidden><p class="drm" id="drMsg" role="status" hidden></p><p id="drN" hidden></p><button class="home" id="drMine" hidden></button></div>
     <!-- 12/14 2階のスマホで上げた写真を、札の番号で開く（置き場は kumo.js） -->
     <div id="kOut" hidden>
       <p class="lead">この端末を、2階で上げた写真につなぎます（初めの1回だけ）</p>
@@ -365,6 +367,9 @@ body.tab #barSel,body.tab #barBrush{min-width:0}
 </main>
 <!-- 12/16 組の写真を選ぶ窓は①の外へ（②の［写真を足す］からも開くため） -->
 <div class="kpk" id="kPick" hidden><div class="kpkb">
+  <!-- 12/28 続きから（この組が今日この端末で作った物）。押すとすぐ開く -->
+  <div id="kDr" hidden><p class="kpkt" data-t="contT">続きから</p><div class="kdr" id="kDrG"></div></div>
+  <p class="kpkt" id="kNewT" data-t="freshT" hidden>写真から新しく作る</p>
   <p class="kpkt" id="kPickT"></p>
   <div class="kpkg" id="kPickG"></div>
   <p class="err" id="kPickE" hidden></p>
