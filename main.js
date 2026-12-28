@@ -658,15 +658,16 @@
       var m=$('mn').getContext('2d'); m.clearRect(0,0,224,256); m.drawImage(f.canvas,0,0,224,256); }
     catch(e){ W.done(); $('bDone').disabled=false; tm('失敗：'+(e&&e.message||e)); alert(T('finalFail')+'（'+(e&&e.message||e)+'）'); return; }
     $('bDone').disabled=false;
-    S.saved=false; koboMsg('',''); koboGo(null); show(3); qrMake(f.blob);
+    S.saved=false; koboMsg('',''); koboGo(null); show(3);
     S.saveP=fitPng(f).then(function(x){ S.saveF=x; window.__save={ w:x.w, h:x.h, size:x.blob.size, tries:x.tries, full:f.blob.size, how:x.how, bits:x.bits, k:x.k, log:x.log }; tm('保存の物 '+x.w+'x'+x.h+' '+(x.blob.size/1048576).toFixed(2)+'MB（'+x.how+'）'); return x; });   // 画面は先に出し、保存する物は後ろで用意
+    qrMake(S.saveP.then(function(x){ return x.blob; }));   // 12/28 運営「11.1MB で工房に上げられない」：QR で受け取る物も、保存と同じ 5MB 以下に収めた物を上げる（前は縮める前の物だった）
   };
   // 12/16 台帳10番：できあがりを置き場（final/）に上げ、2週間の期限つきリンクを QR にして左に出す。画面は先に出し、QR は後から（待たせない）
   //   置き場につないでいない端末（合言葉なし）は QR を出さない（今までどおり［保存する］だけ）
   var QRN=0, QR_ON=true;   // 2026-12-18 運営「QRいいよ」：リンクを知っている人は見られる・期限なし・2週間で写真を消すと使えなくなる。切る時は false
   async function qrMake(blob){ var my=++QRN, side=$('qrSide'); if(!QR_ON || !(K && K.isIn())){ side.hidden=true; return; }
     side.hidden=false; $('qrWait').hidden=false; $('qrWait').textContent=T('qrMaking'); var x=$('qrc').getContext('2d'); x.clearRect(0,0,448,448);
-    try{ var key=''; if(CARD){ var m=/^raw\/\d+_([a-z0-9-]+)\.jpg$/.exec(CARD); key=m?m[1]:''; }
+    try{ blob=await blob; if(my!==QRN) return; var key=''; if(CARD){ var m=/^raw\/\d+_([a-z0-9-]+)\.jpg$/.exec(CARD); key=m?m[1]:''; }
       var name=await K.putFinal(blob,key); if(my!==QRN) return; var url=await K.sign(name); if(my!==QRN) return;
       S.finalName=name; S.finalUrl=url; var q=qrcode(0,'M'); q.addData(url); q.make();
       var n=q.getModuleCount(), m4=4, cell=448/(n+2*m4); x.fillStyle='#fff'; x.fillRect(0,0,448,448); x.fillStyle='#000';
