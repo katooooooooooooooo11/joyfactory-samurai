@@ -27,6 +27,19 @@
     i: { back: true, front: { rect: [0, 0.878, 1, 1] }, x: X3, pos: 'center', h: { big: 0.56, small: 0.45 }, foot: 0.8765, gw: 0.80, edge: 4, grad: true, c0: 'green', date: [483, 552, 13] },
     j: { back: true, front: { rect: [0, 0.88, 1, 1] }, x: X3, pos: 'center', h: { big: 0.62, small: 0.48 }, foot: 0.868, gw: 0.86, edge: 4, grad: true, c0: 'red', date: [511, 553, 13] },
     k: { back: true, front: 'white', frOne: true, bandFront: true, x: X3, pos: 'center', h: { big: 0.775, small: 0.60 }, foot: 0.868, gw: 0.92, edge: 4, grad: true, c0: 'red', date: [511, 584, 12] },
+    // 12/28 雑誌 l・m・o／ストリート q・r・s／レトロ t・u・v／シンプル w・x・y（12種類・色は3通り）。絵は 21_ジャンル別デザイン_案\焼く2 で作る。n・p は使わない（n＝なし・p＝人の層）
+    l: { back: true, front: { rect: [0, 545/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.72, small: 0.56 }, foot: 0.893, gw: 0.8, edge: 4, c0: 'red', date: [485, 572, 12] },
+    m: { back: true, front: { rect: [0, 545/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.69, small: 0.54 }, foot: 0.893, gw: 0.8, edge: 4, c0: 'red', date: [485, 572, 12] },
+    o: { back: true, front: { rect: [0, 528/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.6, small: 0.47 }, foot: 0.866, gw: 0.86, edge: 4, c0: 'red', date: [495, 556, 12] },
+    q: { back: true, front: { rect: [0, 534/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.73, small: 0.57 }, foot: 0.873, gw: 0.88, edge: 4, c0: 'red', date: [505, 566, 12] },
+    r: { back: true, front: { rect: [0, 532/600, 1, 1] }, x: { left: 0.655, center: 0.655, right: 0.655 }, pos: 'center', h: { big: 0.76, small: 0.59 }, foot: 0.876, gw: 0.6, edge: 4, c0: 'red', date: [501, 564, 12] },
+    s: { back: true, front: { rect: [0, 555/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.62, small: 0.48 }, foot: 0.789, gw: 0.88, edge: 4, c0: 'red', date: [511, 580, 12] },
+    t: { back: true, front: 'white', bandFront: true, x: X3, pos: 'center', h: { big: 0.63, small: 0.49 }, foot: 0.752, gw: 0.8, edge: 4, c0: 'red', date: [494, 582, 12] },
+    u: { back: true, front: { rect: [0, 545/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.58, small: 0.45 }, foot: 0.782, gw: 0.86, edge: 4, c0: 'red', date: [498, 572, 12] },
+    v: { back: true, front: { rect: [0, 540/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.66, small: 0.51 }, foot: 0.86, gw: 0.9, edge: 4, c0: 'red', date: [511, 566, 12] },
+    w: { back: true, front: { rect: [0, 524/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.7, small: 0.55 }, foot: 0.866, gw: 0.8, edge: 4, c0: 'red', date: [511, 588, 12] },
+    x: { back: true, front: { rect: [0, 520/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.62, small: 0.48 }, foot: 0.833, gw: 0.86, edge: 4, c0: 'red', date: [511, 562, 12] },
+    y: { back: true, front: { rect: [0, 556/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.56, small: 0.44 }, foot: 0.695, gw: 0.64, edge: 4, c0: 'red', date: [494, 582, 12] },
     g: { group: true, src: 'd', title: [9 / 525, 179 / 600, 515 / 525, 376 / 600], band: [263 / 525, 400 / 600, 513 / 525, 430 / 600], tw: 0.96, bw: 0.62, x: X3, pos: 'center', h: { big: 1, small: 1 }, foot: 1 }
   };
   var GROUP_MIN = 4; // F・G を出す顔の数
@@ -133,7 +146,7 @@
 //   回すのは、その物の真ん中を軸にする（12/14 Canva 型で足した）
   //   割合で持つので、画面の見本（525x600）と出来上がり（4200x4800）で同じ所に入る。動かしていない時は今までと1画素も同じ
   //   帯の範囲（テンプレートの絵の中の割合）。文字＝テンプレートの字のうち、帯の範囲の外の全部
-  var BAND = { a: [0, 0.905, 1, 1], b: [116 / 525, 515 / 600, 408 / 525, 546 / 600], c: [110 / 525, 455 / 600, 415 / 525, 510 / 600], d: [260 / 525, 398 / 600, 516 / 525, 432 / 600], e: [440 / 525, 365 / 600, 522 / 525, 462 / 600],
+  var BAND = { l: [0, 545 / 600, 1, 1], m: [0, 545 / 600, 1, 1], o: [0, 528 / 600, 1, 1], q: [0, 534 / 600, 1, 1], r: [0, 532 / 600, 1, 1], s: [0, 555 / 600, 1, 1], t: [0, 562 / 600, 1, 1], u: [0, 545 / 600, 1, 1], v: [0, 540 / 600, 1, 1], w: [0, 524 / 600, 1, 1], x: [0, 520 / 600, 1, 1], y: [0, 556 / 600, 1, 1], a: [0, 0.905, 1, 1], b: [116 / 525, 515 / 600, 408 / 525, 546 / 600], c: [110 / 525, 455 / 600, 415 / 525, 510 / 600], d: [260 / 525, 398 / 600, 516 / 525, 432 / 600], e: [440 / 525, 365 / 600, 522 / 525, 462 / 600],
     h: [0, 0.88, 1, 1], i: [0, 0.878, 1, 1], j: [0, 0.88, 1, 1], k: [0, 0.93, 1, 1] };
   var ADJ0 = function () { return { p: { dx: 0, dy: 0, s: 1, r: 0 }, t: { dx: 0, dy: 0, s: 1, r: 0 }, b: { dx: 0, dy: 0, s: 1, r: 0 } }; };
   function isId(a) { return !a || (Math.abs(a.dx) < 1e-9 && Math.abs(a.dy) < 1e-9 && Math.abs(a.s - 1) < 1e-9 && Math.abs(a.r || 0) < 1e-9 && !a.f); }
@@ -313,7 +326,7 @@
     var tpl = function (img) { if (!tMv) ctx.drawImage(img, 0, 0, outW, outH); else { drawTitle(img); drawBand(img); } };
     // 12/15 運営「レイヤーをドラッグ&ドロップで調整したい」：並びを変えた時（adj.o＝上に重なる物から）は、その順に下から描く
     //   p＝人・t＝文字・b＝帯・g＝背景（B の赤い丸。テンプレートから白い字を抜いた物）。並びが初めのままなら今までの描き方
-    var ORD0 = { a: 'bpt', b: 'btpg', c: 'btp', d: 'btp', e: 'btp', h: 'bpt', i: 'bpt', j: 'bpt', k: 'btpg' };
+    var ORD0 = { a: 'bpt', b: 'btpg', c: 'btp', d: 'btp', e: 'btp', h: 'bpt', i: 'bpt', j: 'bpt', k: 'btpg', l: 'bpt', m: 'bpt', o: 'bpt', q: 'bpt', r: 'bpt', s: 'bpt', t: 'btpg', u: 'bpt', v: 'bpt', w: 'bpt', x: 'bpt', y: 'bpt' };
     if (AJ.o && ORD0[o.d] && AJ.o.replace(/\d/g, '') !== ORD0[o.d]) {
       var bb2 = cut.bbox || (cut.bbox = bbox(cut.rgba)), src2 = person(cut, o.filter || 'plane'), P2 = place(cut, o, outW, outH), pR2 = (AJ.p && AJ.p.r) || 0, bgI = null;
       if (L.front === 'white' && o.front) { bgI = document.createElement('canvas'); bgI.width = outW; bgI.height = outH; var bx = bgI.getContext('2d'); bx.drawImage(o.img, 0, 0, outW, outH); bx.globalCompositeOperation = 'destination-out'; bx.drawImage(o.front, 0, 0, outW, outH); }

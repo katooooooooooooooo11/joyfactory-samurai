@@ -207,25 +207,41 @@
   //   お客さまが色を押すまでは、デザインごとの初めの色（c0。侍は赤）。押した後（S.cs）は、デザインを替えてもその色のまま
   function colOf(d){ return S.cs ? S.c : (JFSam.TPL[d].c0||'red'); }
   var SWG={ red:['linear-gradient(135deg,#FF7A6B,#FFB067 55%,#FFE07A)','cSun'], blue:['linear-gradient(135deg,#FF9CC8,#B9A2FF 50%,#7CC4FF)','cEve'], green:['linear-gradient(135deg,#F3AEB6,#F7DC9C 40%,#A8D8D2 70%,#C3B3E8)','cRain'] }, SWS={ red:['#E00010','cRed'], blue:['#0060E0','cBlue'], green:['#00A030','cGreen'] };
-  function swatch(){ var g=JFSam.TPL[S.d].grad; [].forEach.call($('cc').children,function(b){ var v=(g?SWG:SWS)[b.dataset.c], t=b.querySelector('[data-t]'); b.querySelector('.dot').style.background=v[0]; t.setAttribute('data-t',v[1]); t.textContent=T(v[1]); }); mark('cc','c'); }
+  // 雑誌・ストリート・レトロ・シンプル：3つのボタンは、そのデザインの色 1〜3（1＝初めの色）
+  var DSW={ l:['#D9CFC3','#B9C9D9','#C5D0BC'], m:['#B3232B','#22375F','#1F4D3F'], o:['#C9B8E8','#F3BCAE','#B5DCCB'], q:['#2B2740','#D8322A','#2349C8'], r:['#E8472B','#2F6BE8','#12936B'], s:['#D7F23C','#FF86B3','#6CCBFF'], t:['#EE8A3C','#3E93A0','#E27396'], u:['#8CC7C4','#F2B84B','#F4A58A'], v:['#E8743B','#B8446B','#4C8A62'], w:['#E9B8A6','#B7CBE3','#C2D3B4'], x:['#C7D6C4','#F0C2B8','#BCD0E6'], y:['#A9CBE8','#F3C3CF','#F0D78C'] }, CI={ red:0, blue:1, green:2 };
+  function swatch(){ var g=JFSam.TPL[S.d].grad, w=DSW[S.d]; [].forEach.call($('cc').children,function(b){ var n=CI[b.dataset.c], v=w ? [w[n],'cV'+(n+1)] : (g?SWG:SWS)[b.dataset.c], t=b.querySelector('[data-t]'); b.querySelector('.dot').style.background=v[0]; t.setAttribute('data-t',v[1]); t.textContent=T(v[1]); }); mark('cc','c'); }
   function autoC(){ S.c=colOf(S.d); swatch(); }
   function mark(box,key){ [].forEach.call($(box).children,function(k){ if(k.tagName!=='P') k.setAttribute('aria-pressed', k.dataset[key]===S[key]); }); }
+  // 12/28 運営「ジャンルで分けて選びやすくわかりやすく見やすく」：上のボタンでジャンルを選ぶ。見本の絵には、このお客さまの写真を入れて出す
+  var GEN=[['gAll',''],['gSam','nabcdefg'],['gMag','lmo'],['gStr','qrs'],['gRet','tuv'],['gSim','wxy'],['gFam','hi'],['gDuo','j'],['gKid','k']], GN='gAll', THN=0;
+  var DNAME={ h:'FAMILY A', i:'FAMILY B', j:'DUO', k:'TOKYO KID' };
   function designs(){
-    var td=$('td'); td.innerHTML='';
+    var td=$('td'), gs=$('gens'); td.innerHTML=''; gs.innerHTML='';
     // 4人以上（AI が見つけた顔が JFSam.GROUP_MIN 以上）の写真だけ、大人数用の F・G も出す。3人以下は A〜E のまま
-    // 先頭は［なし］（切り抜いた人だけ）。F・G の時も先頭
-    var many=S.cut && (S.cut.faces||[]).length>=JFSam.GROUP_MIN, ds=many?'nabcdefg':'nabcde', NEW={ h:['gFam','FAMILY A'], i:['gFam','FAMILY B'], j:['gDuo','DUO'], k:['gKid','TOKYO KID'] }, gh='';
+    var many=S.cut && (S.cut.faces||[]).length>=JFSam.GROUP_MIN;
     if(!many && JFSam.TPL[S.d].group) setTpl('a');
-    (ds+'hijk').split('').forEach(function(d,i){
-      if(NEW[d] && NEW[d][0]!==gh){ gh=NEW[d][0]; var hh=document.createElement('p'); hh.className='gh'; hh.textContent=T(gh); td.appendChild(hh); }
-      var b=document.createElement('button'); b.dataset.d=d; b.setAttribute('aria-pressed', d===S.d);
-      var im=document.createElement('img'); im.className='chk'; im.alt='';
-      im.src = d==='n' ? (S.cut ? JFSam.compose(S.cut,{ d:'n', filter:S.filter, pos:'center', size:'big', fitAll:true },288,330).toDataURL('image/png') : '') : 'tpl/th_'+d+'_'+colOf(d)+'.png';   // 12/18 運営「なしの絵で人がはみ出している」：見本の絵は人の全体（刀・腕も）が入る大きさ
-      b.appendChild(im); b.appendChild(document.createTextNode(d==='n' ? T('none') : NEW[d] ? NEW[d][1] : String.fromCharCode(64+ds.slice(1).indexOf(d)+1)));
-      b.onclick=function(){ setTplKeep(d); autoC(); mark('td','d'); paint(); };
-      td.appendChild(b);
-    });
+    GEN.forEach(function(g){ var b=document.createElement('button'); b.type='button'; b.dataset.g=g[0]; b.textContent=T(g[0]); b.setAttribute('aria-pressed',g[0]===GN); b.onclick=function(){ GN=g[0]; designs(); $('sheet').scrollTop=0; }; gs.appendChild(b); });
+    GEN.forEach(function(g){ if(!g[1] || (GN!=='gAll' && GN!==g[0])) return;
+      if(GN==='gAll'){ var hh=document.createElement('p'); hh.className='dgh'; hh.textContent=T(g[0]); td.appendChild(hh); }
+      g[1].split('').forEach(function(d,i){ if(JFSam.TPL[d].group && !many) return;
+        var b=document.createElement('button'); b.dataset.d=d; b.setAttribute('aria-pressed', d===S.d);
+        var cv=document.createElement('canvas'); cv.width=288; cv.height=330; b.appendChild(cv);
+        b.appendChild(document.createTextNode(d==='n' ? T('none') : DNAME[d] || (g[0]==='gSam' ? String.fromCharCode(64+i) : T(g[0])+' '+(i+1))));
+        b.onclick=function(){ setTplKeep(d); autoC(); mark('td','d'); paint(); };
+        td.appendChild(b); }); });
+    thumbD();
   }
+  // 見本の絵：小さくした切り抜きを1回だけ作って、見えているジャンルの分だけ描く。デザインの板が開いている時だけ（ほかの時は開いた時に描く）
+  async function thumbD(){ var my=++THN, cut=S.cut; if(!cut || SH!=='D') return; await frame(); if(my!==THN) return;
+    var W=cut.rgba.width, H=cut.rgba.height, k=Math.min(1,560/Math.max(W,H)), a=document.createElement('canvas'), z=document.createElement('canvas');
+    a.width=W; a.height=H; a.getContext('2d').putImageData(cut.rgba instanceof ImageData ? cut.rgba : new ImageData(new Uint8ClampedArray(cut.rgba.data.buffer,cut.rgba.data.byteOffset,W*H*4),W,H),0,0); /* 覚えた切り抜き・足した切り抜きは ImageData でないことがある */ z.width=Math.round(W*k); z.height=Math.round(H*k); var zx=z.getContext('2d',{ willReadFrequently:true }); zx.imageSmoothingQuality='high'; zx.drawImage(a,0,0,z.width,z.height);
+    var mn={ rgba:zx.getImageData(0,0,z.width,z.height), info:cut.info, faces:(cut.faces||[]).map(function(f){ var q=Object.assign({},f); ['x0','x1','y0','y1'].forEach(function(n){ q[n]=Math.round(f[n]*k); }); return q; }) }; mn.bbox=JFSam.bbox(mn.rgba); a.width=a.height=1;
+    var bs=[].slice.call($('td').querySelectorAll('button'));
+    for(var i=0;i<bs.length;i++){ var d=bs[i].dataset.d, L=JFSam.TPL[d], c=colOf(d), kk=(L.src||d)+'_'+c, o={ d:d, filter:S.filter, pos:L.pos||'center', size:'big', date:dayDot(), adj:{} };
+      try{ if(d==='n') o.fitAll=true; /* 12/18 運営「なしの絵で人がはみ出している」：人の全体が入る大きさ */
+        else { var q=await Promise.all([img('tpl/th_'+kk+'.png'), L.front==='white' ? img('tpl/frth_'+d+(L.frOne?'':'_'+c)+'.png') : null, L.date ? img('tpl/num.png') : null]); o.img=q[0]; o.front=q[1]; o.num=q[2]; }
+        if(my!==THN) return; var x=bs[i].firstChild.getContext('2d'); x.clearRect(0,0,288,330); x.drawImage(JFSam.compose(mn,o,288,330),0,0); }catch(e){}
+      if(i%3===2){ await frame(); if(my!==THN) return; } } }
   var painting=0;
   async function paint(){ drSoon(); var my=++painting; var t=await tplImgs(false); if(my!==painting) return; S.tpv=t; var c=JFSam.compose(S.cut,opt(t),1575,1800); var x=$('pv').getContext('2d'); x.clearRect(0,0,1575,1800); /* 12/15 運営「テンプレートも画質よく」：さらに1.5倍（タブレットの画面の細かさに合わせる） */ x.drawImage(c,0,0); /* 12/15 運営「画質悪くなってる」：画面の絵を2倍の細かさに（前は 525x600 を引きのばしていた） */ frameDraw(); }
   $('cc').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; S.c=b.dataset.c; S.cs=true; mark('cc','c'); designs(); paint(); };
@@ -317,7 +333,7 @@
   //   動かせる範囲：物の真ん中が画面の外へ出ない（＝物の半分より外へは出ない）。大きさは 0.5〜2倍
   //   回すのは、0度の近くで吸いつく（SNAP 度以内なら 0度）（±3度。12/14 運営の決め）
   var SNAP=3, NSTEP=0.01; // NSTEP：微調整の矢印1回で動く量＝写真の幅の 1%（上下も同じ長さ。12/14 運営の決め）
-  var LYR={ n:'p', a:'bpt', b:'btpg', c:'btp', d:'btp', e:'btp', f:'bpt', g:'bpt', h:'bpt', i:'bpt', j:'bpt', k:'btpg' }; // レイヤーの並び（上に重なる物から）
+  var LYR={ n:'p', a:'bpt', b:'btpg', c:'btp', d:'btp', e:'btp', f:'bpt', g:'bpt', h:'bpt', i:'bpt', j:'bpt', k:'btpg', l:'bpt', m:'bpt', o:'bpt', q:'bpt', r:'bpt', s:'bpt', t:'btpg', u:'bpt', v:'bpt', w:'bpt', x:'bpt', y:'bpt' }; // レイヤーの並び（上に重なる物から）
   var NAME={ p:'人', t:'文字', b:'帯', g:'背景' };   // 12/18 画面の言葉は T('lyPerson') ほか（これは記録の名前だけ）
   var ICON={ p:'<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>',
     t:'<svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>',
@@ -501,7 +517,7 @@
   // 下から出る板（デザイン・色・フィルター・レイヤー）。出ている間は下の帯をしまい、写真は残りの場所に入る大きさにする
   function sheet(n){ if(n&&BR.on) brushOff(); if(SH==='X' && n!=='X'){ txClean(); TXE=null; } SH=n||null; $('sheet').hidden=!n; ['D','C','F','L'].forEach(function(k){ $('sh'+k).hidden=n!==k; }); $('shT2').hidden=n!=='X'; $('dock').hidden=!!n&&!TAB; document.body.classList.toggle('shon',!!n);
     [['D','itD'],['C','itC'],['F','itF'],['L','itL1'],['X','itAddT']].forEach(function(k){ $(k[1]).setAttribute('aria-pressed',n===k[0]); });
-    if(n){ $('shT').textContent=T({ D:'dDesign', C:'dColor', F:'dFilter', L:'dLayer', X:'dText' }[n]); if(n==='L') layers(); nudgeOpen(false); $('sheet').scrollTop=0; }
+    if(n){ $('shT').textContent=T({ D:'dDesign', C:'dColor', F:'dFilter', L:'dLayer', X:'dText' }[n]); if(n==='L') layers(); if(n==='D') thumbD(); nudgeOpen(false); $('sheet').scrollTop=0; }
     $('menu').hidden=true; fit(); }
   // 12/15 運営「レイヤーの画面でレイヤーをドラッグ&ドロップで調整したい」：右の［≡］をつかんで上下へ。上にある物ほど手前（Canva と同じ）
   // 12/16 台帳11番：足した写真の人は数字（'1'〜）。初めは人 p のすぐ上（新しい物ほど上）。消した人（h＝2）は並びから外す
@@ -847,7 +863,7 @@
   function resetAll(){ drSave(); CUTS.forEach(function(c){ if(erased(c)) setAlpha(c._al.orig,c); });   /* 先に用意した切り抜きと同じ物なので、消しゴムの跡を戻してから手放す（次に新しく作る時に欠けたままにしない） */
     S.dsig=null; S.did=null; S.ddone=false; S.mname=''; S.mfile=null; QRN++; $('qrSide').hidden=true; S.saved=false; S.final=null; S.saveF=null; S.saveP=null; S.finalName=S.finalUrl=null; koboMsg('',''); koboGo(null);
     if(BR.on) brushOff(); BR.mode='e'; BR.size=24; $('brS').value='24'; ER=null; CUTS=[]; vzReset(); S.sel=null; S.ex=[]; S.tx=[]; TXE=null; TXD={ font:'bold', col:null }; $('txIn').value='';
-    $('itC').disabled=false; $('pvw').classList.remove('erase'); $('pvd').getContext('2d').clearRect(0,0,525,600); S.cut=null; S.d='a'; S.c='red'; S.cs=false; S.filter='plane'; S.pos=JFSam.TPL.a.pos; S.size='big'; swatch();
+    $('itC').disabled=false; $('pvw').classList.remove('erase'); $('pvd').getContext('2d').clearRect(0,0,525,600); S.cut=null; GN='gAll'; S.d='a'; S.c='red'; S.cs=false; S.filter='plane'; S.pos=JFSam.TPL.a.pos; S.size='big'; swatch();
     if(SH) sheet(null); $('menu').hidden=true; S.adj=JFSam.ADJ0(); UNDO=[]; REDO=[]; NUD=null; histBtns(); }
   $('bNext').onclick=function(){ var used=usedNames(), pn=PICKNUM; CARD=null;
     if(used.length){ Promise.all(used.map(function(n){ return K.done(n); })).then(function(){ used.forEach(function(n){ delete PREP[n]; }); if(!pn) return; return K.findAllX(pn).then(function(rest){ rest=rest.filter(function(x){ return used.indexOf(x.name)<0; }); if(rest.length) kPickShow(rest,true); else PICKNUM=''; }); },function(e){ $('err').textContent='前のお客さまの写真を「終わり」にできませんでした（'+e.message+'）'; $('err').hidden=false; }); }
