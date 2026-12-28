@@ -224,7 +224,7 @@ body.s2 .lng{display:none!important}
 .kpkg button i{position:absolute;right:8px;top:8px;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .kpkg button[aria-pressed=true] i{background:var(--sel)}
 .kpkg button[aria-pressed=true] i::after{content:"";position:absolute;left:8px;top:3px;width:7px;height:14px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
-#kPickGo{margin-bottom:10px}
+#kPickGo{margin-bottom:10px}#kPickGo:disabled{background:#e6e9ee;color:#4a5563;cursor:default}
 /* 12/18 運営「右上の［✓ 終える］が右端で切れる」：横置きで板を開くと、上の帯（矢印4つ＋道具＋終える）が残りの幅より長かった（フランス語 1194 幅で 127px はみ出し）
    → 横置きでは上の帯の［レイヤー］を出さない（左の道具の帯と同じ物）・板を開いている間は矢印4つをしまう（板を閉じると戻る） */
 body.tab #itL2{display:none}

@@ -714,17 +714,17 @@
     catch(e){ $('err').textContent=e.message; $('err').hidden=false; if(!K.isIn()) kShow(); }
     kOpen=false; numShow(); }
   // 12/15 運営「1つのバーコードで複数写真を上げたい」：その番号の写真が2枚以上なら並べる。終えたら残りをまた出す
-  //   12/18 運営「複数枚の写真を選べない」：チェックで選ぶ（5枚まで・初めは全部に印）→ 選んだ全部を人のレイヤーに（1枚目が主の人）
+  //   12/18 運営「複数枚の写真を選べない」：チェックで選ぶ（5枚まで・初めは印なし＝12/28）→ 選んだ全部を人のレイヤーに（1枚目が主の人）
   var PICKNUM='', PK=null;
   async function kGroup(all){ all.forEach(function(g){ prep(g.name); });   // 12/18 組が分かった時点で、後ろで切り抜きを始めておく（開いた時は出すだけ）
     if(all.length===1) await kOpenMany([all[0].name]); else kPickShow(all,false); }
   async function kOpenMany(names){ CARD=names[0]; await run(null, names[0], names.slice(1)); }
   async function kOpenOne(name){ await kOpenMany([name]); }
-  function kPickDraw(){ var n=PK.sel.length; $('kPickGo').textContent=T(PK.add?'pickAddGo':'pickGo',{ n:n }); $('kPickGo').disabled=!n;
+  function kPickDraw(){ var n=PK.sel.length; $('kPickGo').textContent=n ? T(PK.add?'pickAddGo':'pickGo',{ n:n }) : T('pickNone'); $('kPickGo').disabled=!n;
     [].forEach.call($('kPickG').children,function(b){ b.setAttribute('aria-pressed',PK.sel.indexOf(b.dataset.n)>=0); }); }
   function kPickShow(all,after,add){
     var max=add ? Math.max(1,EXMAX-1-S.ex.length) : EXMAX;
-    PK={ all:all, add:!!add, max:max, sel:all.slice(0,max).map(function(g){ return g.name; }) };
+    PK={ all:all, add:!!add, max:max, sel:all.length===1 ? [all[0].name] : [] };   // 12/28 店の声「初めから全部選ばれていて、1枚だけ使う時に残りを外すのが使いづらい」：初めは何も選ばない（1枚しか無い時だけ選んでおく）
     ADDMODE=!!add;
     $('kPickT').textContent=add ? T('pickAdd',{ m:max }) : after ? T('pickAfter',{ n:all.length }) : T('pickT',{ n:all.length, m:max });
     $('kPickE').hidden=true;
