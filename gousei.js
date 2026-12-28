@@ -21,6 +21,12 @@
     // デザインなし（12/14 運営）：字・帯・地を描かず、切り抜いた人だけ。形はほかと同じ 4200x4800・地は透きとおり
     //   置き方：全員の体（刀は数えない）を真ん中・下そろえ・幅 8 割／高さ 9 割に収まる大きさ
     n: { none: true, x: X3, pos: 'center', h: { big: 0.9, small: 0.9 }, foot: 0.95 },
+    // 12/28 運営「家族・2人・子供のデザイン」（丸で選んだ形）：h＝FAMILY 2段・i＝FAMILY と色の面・j＝DUO 2段・k＝TOKYO KID と太陽
+    //   edge：人のまわりの白いふち（画面の幅 525 のうちの太さ）/ gw：2人以上の時の体の幅 / c0：選んだ時の初めの色 / grad：色はグラデーション3種（red＝朝焼け・blue＝夕空・green＝虹）/ date：その日の日付を描く所（右端・下・大きさ）
+    h: { back: true, front: { rect: [0, 0.88, 1, 1] }, x: X3, pos: 'center', h: { big: 0.60, small: 0.48 }, foot: 0.868, gw: 0.94, edge: 4, grad: true, c0: 'blue', date: [511, 553, 13] },
+    i: { back: true, front: { rect: [0, 0.878, 1, 1] }, x: X3, pos: 'center', h: { big: 0.56, small: 0.45 }, foot: 0.8765, gw: 0.80, edge: 4, grad: true, c0: 'green', date: [483, 552, 13] },
+    j: { back: true, front: { rect: [0, 0.88, 1, 1] }, x: X3, pos: 'center', h: { big: 0.62, small: 0.48 }, foot: 0.868, gw: 0.86, edge: 4, grad: true, c0: 'red', date: [511, 553, 13] },
+    k: { back: true, front: 'white', frOne: true, bandFront: true, x: X3, pos: 'center', h: { big: 0.775, small: 0.60 }, foot: 0.868, gw: 0.92, edge: 4, grad: true, c0: 'red', date: [511, 584, 12] },
     g: { group: true, src: 'd', title: [9 / 525, 179 / 600, 515 / 525, 376 / 600], band: [263 / 525, 400 / 600, 513 / 525, 430 / 600], tw: 0.96, bw: 0.62, x: X3, pos: 'center', h: { big: 1, small: 1 }, foot: 1 }
   };
   var GROUP_MIN = 4; // F・G を出す顔の数
@@ -127,7 +133,8 @@
 //   回すのは、その物の真ん中を軸にする（12/14 Canva 型で足した）
   //   割合で持つので、画面の見本（525x600）と出来上がり（4200x4800）で同じ所に入る。動かしていない時は今までと1画素も同じ
   //   帯の範囲（テンプレートの絵の中の割合）。文字＝テンプレートの字のうち、帯の範囲の外の全部
-  var BAND = { a: [0, 0.905, 1, 1], b: [116 / 525, 515 / 600, 408 / 525, 546 / 600], c: [110 / 525, 455 / 600, 415 / 525, 510 / 600], d: [260 / 525, 398 / 600, 516 / 525, 432 / 600], e: [440 / 525, 365 / 600, 522 / 525, 462 / 600] };
+  var BAND = { a: [0, 0.905, 1, 1], b: [116 / 525, 515 / 600, 408 / 525, 546 / 600], c: [110 / 525, 455 / 600, 415 / 525, 510 / 600], d: [260 / 525, 398 / 600, 516 / 525, 432 / 600], e: [440 / 525, 365 / 600, 522 / 525, 462 / 600],
+    h: [0, 0.88, 1, 1], i: [0, 0.878, 1, 1], j: [0, 0.88, 1, 1], k: [0, 0.93, 1, 1] };
   var ADJ0 = function () { return { p: { dx: 0, dy: 0, s: 1, r: 0 }, t: { dx: 0, dy: 0, s: 1, r: 0 }, b: { dx: 0, dy: 0, s: 1, r: 0 } }; };
   function isId(a) { return !a || (Math.abs(a.dx) < 1e-9 && Math.abs(a.dy) < 1e-9 && Math.abs(a.s - 1) < 1e-9 && Math.abs(a.r || 0) < 1e-9 && !a.f); }
   // 四角 r の真ん中を軸に ang だけ回して fn を描く（ang が 0 なら今までと同じ描き方）
@@ -164,7 +171,7 @@
     if (TPL[o.d].none) return placeNone(cut, outW, outH, o);
     if (TPL[o.d].group) return placeGroup(cut, TPL[o.d], outW, outH);
     var L = TPL[o.d], bb = cut.bbox || (cut.bbox = bbox(cut.rgba)), W = cut.rgba.width, pos = o.pos || L.pos;
-    var sH = outH * L.h[o.size || 'big'] / bb.h, maxW = (pos === 'center' ? FIT.maxCenter : FIT.maxSide) * outW, sW = maxW / bb.w;
+    var sH = outH * L.h[o.size || 'big'] / bb.h, maxW = (L.gw || (pos === 'center' ? FIT.maxCenter : FIT.maxSide)) * outW, sW = maxW / bb.w;
     // 端で切れている：写真の左・右の端の列にある不透明な所を数える。
     //   体が切れている＝人の高さの FIT.edge 以上／刀の先などが触れている＝FIT.touch 以上
     var edgeN = function (x) { var c = 0, d = cut.rgba.data; for (var y = bb.y; y < bb.y + bb.h; y++) if (d[(y * W + x) * 4 + 3] > 128) c++; return c / bb.h; };
@@ -182,11 +189,11 @@
     //   できるだけ大きく、真ん中に置く。体の幅は、刀のように細い所（人の高さの 3.5% 以下の列）を数えない（刀は画面の外へ出てよい）
     var fc = cut.faces || [];
     //   テンプレート a（大きな縦の字が人の後ろ）は今までのまま：全員を画面の幅いっぱいにすると、題の字がほとんど隠れるため
-    if (fc.length >= 2 && !full && L.head) {
+    if (fc.length >= 2 && !full && (L.head || L.gw)) {
       var d2 = cut.rgba.data, thr = 0.035 * bb.h, bx0 = -1, bx1 = -1;
       for (var x = bb.x; x < bb.x + bb.w; x++) { var cn = 0; for (var y = bb.y; y < bb.y + bb.h; y += 2) if (d2[(y * W + x) * 4 + 3] > 128) cn += 2; if (cn > thr) { if (bx0 < 0) bx0 = x; bx1 = x; } }
       if (bx0 >= 0) {
-        var bw = bx1 - bx0 + 1, gS = Math.min(outH * L.h[o.size || 'big'] / bb.h, FIT.group * outW / bw);
+        var bw = bx1 - bx0 + 1, gS = Math.min(outH * L.h[o.size || 'big'] / bb.h, (L.gw || FIT.group) * outW / bw);
         scale = gS; dw = bb.w * scale; dh = bb.h * scale; dy = outH * L.foot - dh;
         dx = (outW - bw * scale) / 2 - (bx0 - bb.x) * scale;
         if (bL) dx = 0; else if (bR) dx = outW - dw; // 片側だけ切れている時は、切れた側を画面の端に
@@ -230,7 +237,28 @@
   function pOpt(o, id) { if (id === 'p') return o; var o2 = {}, k; for (k in o) o2[k] = o[k]; o2.adj = { p: (o.adj && o.adj[id]) || { dx: 0, dy: 0, s: 1, r: 0 } }; return o2; }
   // その人の四角（画面の点）と角度
   function pRect(cut, o, id, outW, outH) { var c = pCut(cut, o, id), P = place(c, pOpt(o, id), outW, outH), a = id === 'p' ? (o.adj && o.adj.p) : (o.adj && o.adj[id]); return { P: P, c: c, r: [P.dx, P.dy, P.dw, P.dh], ang: (a && a.r) || 0, f: !!(a && a.f) }; }
-  function drawPerson(ctx, cut, o, id, outW, outH) { var R = pRect(cut, o, id, outW, outH), src = person(R.c, o.filter || 'plane'); rotAt(ctx, R.r, R.ang, function () { ctx.drawImage(src, R.r[0], R.r[1], R.r[2], R.r[3]); }, R.f); }
+  // 人を描く。デザインに edge がある時は、先に白いふち（切り抜きの形を太らせた白）を敷く。ぼかしは使わない（透けた色は印刷できないため）
+  function edgeOf(cut, r) {
+    cut._f = cut._f || {}; var key = 'edge', e = cut._f[key]; if (e && e.r === r) return e;
+    var bb = cut.bbox || (cut.bbox = bbox(cut.rgba)), W = cut.rgba.width, d = cut.rgba.data, m = r + 2, s = document.createElement('canvas'), c = document.createElement('canvas'), x, y, a;
+    s.width = bb.w; s.height = bb.h; c.width = bb.w + 2 * m; c.height = bb.h + 2 * m;
+    var sx = s.getContext('2d'), im = sx.createImageData(bb.w, bb.h), q = im.data;
+    for (y = 0; y < bb.h; y++) for (x = 0; x < bb.w; x++) { a = (d[((y + bb.y) * W + x + bb.x) * 4 + 3] - 64) * 2; if (a <= 0) continue; var i = (y * bb.w + x) * 4; q[i] = q[i + 1] = q[i + 2] = 255; q[i + 3] = a > 255 ? 255 : a; }
+    sx.putImageData(im, 0, 0); var cx = c.getContext('2d');
+    for (a = 0; a < 24; a++) cx.drawImage(s, m + r * Math.cos(a * Math.PI / 12), m + r * Math.sin(a * Math.PI / 12));
+    cx.drawImage(s, m, m); e = { c: c, r: r, m: m }; cut._f[key] = e; return e;
+  }
+  function pDraw(ctx, d, cut, src, x, y, w, h, outW) {
+    var L = TPL[d]; if (L.edge) { var k = w / src.width, e = edgeOf(cut, Math.max(1, Math.min(60, Math.round(L.edge * outW / 525 / k)))); ctx.drawImage(e.c, x - e.m * k, y - e.m * k, e.c.width * k, e.c.height * k); }
+    ctx.drawImage(src, x, y, w, h);
+  }
+  // 日付（2026.12.28）：数字の絵 num.png（1字 80 の幅・字の大きさ 104・下の線 98）を、右端をそろえて並べる
+  var NW = [0.6919, 0.4414, 0.6377, 0.6567, 0.6885, 0.6338, 0.6616, 0.5879, 0.6641, 0.6616, 0.3525];
+  function drawDate(ctx, o, outW) {
+    var L = TPL[o.d]; if (!L.date || !o.num || !o.date) return; var u = outW / 525, s = L.date[2] * u, g = 0.08 * s, x = L.date[0] * u, k = s / 104;
+    o.date.split('').reverse().forEach(function (ch) { var n = ch === '.' ? 10 : +ch; x -= NW[n] * s; ctx.drawImage(o.num, n * 80, 0, 80, 120, x, L.date[1] * u - 98 * k, 80 * k, 120 * k); x -= g; });
+  }
+  function drawPerson(ctx, cut, o, id, outW, outH) { var R = pRect(cut, o, id, outW, outH), src = person(R.c, o.filter || 'plane'); rotAt(ctx, R.r, R.ang, function () { pDraw(ctx, o.d, R.c, src, R.r[0], R.r[1], R.r[2], R.r[3], outW); }, R.f); }
 
   // ---- 12/18 足した文字（運営の決め：自由に打てる文字）----
   //   o.tx＝[{ id:'A'〜, s, font, hex }]・o.adj[id]＝動かした分（人と同じ形）。いつも一番手前に描く。大きさは画面の高さの割合なので、画面の絵（525x600）と書き出し（4200x4800）で同じ所に同じ大きさで入る
@@ -281,18 +309,18 @@
     var bandPx = [BR[0] * outW, BR[1] * outH, (BR[2] - BR[0]) * outW, (BR[3] - BR[1]) * outH];
     var drawTitle = function (img) { var T = titleBox(o.d, o.img), tr = [T[0] * outW, T[1] * outH, (T[2] - T[0]) * outW, (T[3] - T[1]) * outH];
       ctx.save(); around(tr, AJ.t || { dx: 0, dy: 0, s: 1 }); ctx.beginPath(); ctx.rect(0, 0, outW, outH); ctx.rect(bandPx[0], bandPx[1], bandPx[2], bandPx[3]); ctx.clip('evenodd'); ctx.drawImage(img, 0, 0, outW, outH); ctx.restore(); };
-    var drawBand = function (img) { ctx.save(); around(bandPx, AJ.b || { dx: 0, dy: 0, s: 1 }); ctx.beginPath(); ctx.rect(bandPx[0], bandPx[1], bandPx[2], bandPx[3]); ctx.clip(); ctx.drawImage(img, 0, 0, outW, outH); ctx.restore(); };
+    var drawBand = function (img) { ctx.save(); around(bandPx, AJ.b || { dx: 0, dy: 0, s: 1 }); ctx.beginPath(); ctx.rect(bandPx[0], bandPx[1], bandPx[2], bandPx[3]); ctx.clip(); ctx.drawImage(img, 0, 0, outW, outH); drawDate(ctx, o, outW); ctx.restore(); };
     var tpl = function (img) { if (!tMv) ctx.drawImage(img, 0, 0, outW, outH); else { drawTitle(img); drawBand(img); } };
     // 12/15 運営「レイヤーをドラッグ&ドロップで調整したい」：並びを変えた時（adj.o＝上に重なる物から）は、その順に下から描く
     //   p＝人・t＝文字・b＝帯・g＝背景（B の赤い丸。テンプレートから白い字を抜いた物）。並びが初めのままなら今までの描き方
-    var ORD0 = { a: 'bpt', b: 'btpg', c: 'btp', d: 'btp', e: 'btp' };
+    var ORD0 = { a: 'bpt', b: 'btpg', c: 'btp', d: 'btp', e: 'btp', h: 'bpt', i: 'bpt', j: 'bpt', k: 'btpg' };
     if (AJ.o && ORD0[o.d] && AJ.o.replace(/\d/g, '') !== ORD0[o.d]) {
       var bb2 = cut.bbox || (cut.bbox = bbox(cut.rgba)), src2 = person(cut, o.filter || 'plane'), P2 = place(cut, o, outW, outH), pR2 = (AJ.p && AJ.p.r) || 0, bgI = null;
-      if (o.d === 'b' && o.front) { bgI = document.createElement('canvas'); bgI.width = outW; bgI.height = outH; var bx = bgI.getContext('2d'); bx.drawImage(o.img, 0, 0, outW, outH); bx.globalCompositeOperation = 'destination-out'; bx.drawImage(o.front, 0, 0, outW, outH); }
+      if (L.front === 'white' && o.front) { bgI = document.createElement('canvas'); bgI.width = outW; bgI.height = outH; var bx = bgI.getContext('2d'); bx.drawImage(o.img, 0, 0, outW, outH); bx.globalCompositeOperation = 'destination-out'; bx.drawImage(o.front, 0, 0, outW, outH); }
       AJ.o.split('').reverse().forEach(function (q) {
-        if (q === 'p') { if (shown(o, 'p')) rotAt(ctx, [P2.dx, P2.dy, P2.dw, P2.dh], pR2, function () { ctx.drawImage(src2, P2.dx, P2.dy, P2.dw, P2.dh); }, !!(AJ.p && AJ.p.f)); }
+        if (q === 'p') { if (shown(o, 'p')) rotAt(ctx, [P2.dx, P2.dy, P2.dw, P2.dh], pR2, function () { pDraw(ctx, o.d, cut, src2, P2.dx, P2.dy, P2.dw, P2.dh, outW); }, !!(AJ.p && AJ.p.f)); }
         else if (/\d/.test(q)) { if (shown(o, q)) drawPerson(ctx, cut, o, q, outW, outH); }
-        else if (q === 't') drawTitle(o.d === 'b' && o.front ? o.front : o.img);
+        else if (q === 't') drawTitle(L.front === 'white' && o.front ? o.front : o.img);
         else if (q === 'b') drawBand(o.img);
         else if (q === 'g' && bgI) drawTitle(bgI);
       });
@@ -302,13 +330,13 @@
     var bb = cut.bbox || (cut.bbox = bbox(cut.rgba)), src = person(cut, o.filter || 'plane');
     var P = place(cut, o, outW, outH), scale = P.scale, dw = P.dw, dh = P.dh, dx = P.dx, dy = P.dy;
     var pR = (AJ.p && AJ.p.r) || 0, pF = !!(AJ.p && AJ.p.f), pRect = [dx, dy, dw, dh], PL = persons(o);
-    PL.forEach(function (id) { if (id === 'p') rotAt(ctx, pRect, pR, function () { ctx.drawImage(src, dx, dy, dw, dh); }, pF); else drawPerson(ctx, cut, o, id, outW, outH); });
+    PL.forEach(function (id) { if (id === 'p') rotAt(ctx, pRect, pR, function () { pDraw(ctx, o.d, cut, src, dx, dy, dw, dh, outW); }, pF); else drawPerson(ctx, cut, o, id, outW, outH); });
     var f = L.front;
     if (f === 'all') tpl(o.img);
     else if (f === 'white' && o.front) { tpl(o.front); if (L.bandFront) drawBand(o.img); } // 12/15 運営「下の帯の文字は帯ごと手前がいい」
     else if (f && f.rect && tMv) drawBand(o.img);
     else if (f && f.rect) { var iw = o.img.naturalWidth || o.img.width, ih = o.img.naturalHeight || o.img.height, r = f.rect;
-      ctx.drawImage(o.img, iw * r[0], ih * r[1], iw * (r[2] - r[0]), ih * (r[3] - r[1]), outW * r[0], outH * r[1], outW * (r[2] - r[0]), outH * (r[3] - r[1])); }
+      ctx.drawImage(o.img, iw * r[0], ih * r[1], iw * (r[2] - r[0]), ih * (r[3] - r[1]), outW * r[0], outH * r[1], outW * (r[2] - r[0]), outH * (r[3] - r[1])); drawDate(ctx, o, outW); }
     // 回した時は、人の向きのまま「あごより上」を切り出す（四角は画面の外まで広げて、回しても頭が欠けないように）
     var tp = (pR || pF) ? -outH : 0, lx = (pR || pF) ? -outW : 0, lw = (pR || pF) ? 3 * outW : outW;
     if (L.head && (PL.length > 1 || (PL.length && PL[0] !== 'p'))) { PL.forEach(function (id) { headOver(ctx, cut, o, id, outW, outH); }); return c; } // 足した人がいる時：人ごとに顔を字の前へ

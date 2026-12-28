@@ -75,6 +75,8 @@
     addPhoto:['写真を足す','Add photo','添加照片','+ Photo','+ Foto'],
     addText:['文字を足す','Add text','添加文字','+ Texte','+ Texto'],
     none:['なし','None','无','Aucun','Ninguno'],
+    cSun:['朝焼け','Sunrise','朝霞','Aurore','Amanecer'], cEve:['夕空','Dusk','晚霞','Soir','Ocaso'], cRain:['虹','Rainbow','彩虹','Pastel','Pastel'],
+    gFam:['家族','Family','家庭','Famille','Familia'], gDuo:['2人','For two','双人','À deux','Para dos'], gKid:['子供','Kids','儿童','Enfants','Niños'],
     cRed:['赤','Red','红','Rouge','Rojo'], cBlue:['青','Blue','蓝','Bleu','Azul'], cGreen:['緑','Green','绿','Vert','Verde'], cWhite:['白','White','白','Blanc','Blanco'], cBlack:['黒','Black','黑','Noir','Negro'],
     nudge:['微調整','Nudge','微调','Ajuster','Ajustar'],
     homePos:['元の位置','Reset position','原位置','Position initiale','Posición inicial'],

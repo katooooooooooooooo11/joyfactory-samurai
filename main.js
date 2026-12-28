@@ -11,8 +11,9 @@
   function tm(t){ if (TM) TM.textContent += '／' + t; }
   var IMG = {};  // 読んだテンプレートの絵（同じ物は1回だけ読む）
   function img(src){ return IMG[src] || (IMG[src] = new Promise(function(ok,ng){ var im=new Image(); im.onload=function(){ ok(im); }; im.onerror=function(){ ng(new Error('テンプレートを読めません：'+src)); }; im.src=src; })); }
-  async function tplImgs(full){ if(JFSam.TPL[S.d].none) return { img:null, front:null }; /* なし：テンプレートの絵は使わない */ var k=(JFSam.TPL[S.d].src||S.d)+'_'+S.c; /* F・G は c・d の字を借りる */ return { img: await img('tpl/'+(full?'full_':'pv3_')+k+'.png'), front: S.d==='b' ? await img('tpl/'+(full?'fr_b_':'frpv3_b_')+S.c+'.png') : null }; }
-  function opt(t){ return { d:S.d, img:t.img, front:t.front, filter:S.filter, pos:S.pos, size:S.size, adj:S.adj, ex:S.ex, lay:order(), tx:S.tx }; }
+  async function tplImgs(full){ if(JFSam.TPL[S.d].none) return { img:null, front:null }; /* なし：テンプレートの絵は使わない */ var k=(JFSam.TPL[S.d].src||S.d)+'_'+S.c; /* F・G は c・d の字を借りる */ return { img: await img('tpl/'+(full?'full_':'pv3_')+k+'.png'), front: JFSam.TPL[S.d].front==='white' ? await img('tpl/'+(full?'fr_':'frpv3_')+S.d+(JFSam.TPL[S.d].frOne?'':'_'+S.c)+'.png') : null, num: JFSam.TPL[S.d].date ? await img('tpl/num.png') : null }; }
+  function dayDot(){ var d=new Date(), z=function(n){ return (n<10?'0':'')+n; }; return d.getFullYear()+'.'+z(d.getMonth()+1)+'.'+z(d.getDate()); }
+  function opt(t){ return { d:S.d, img:t.img, front:t.front, num:t.num||null, date:dayDot(), filter:S.filter, pos:S.pos, size:S.size, adj:S.adj, ex:S.ex, lay:order(), tx:S.tx }; }
   var $ = function(id){ return document.getElementById(id); };
   var T = window.JFT ? JFT.t : function(k){ return k; }; // 12/18 5言語（i18n.js）
   var VZ={k:1,x:0,y:0}, ZG=null, BR={on:false,q:null,mode:'e',size:24,z:false}; // 12/16 台帳20番：写真の拡大・消しゴム（下の方で使う）
@@ -202,25 +203,32 @@
     S.adj.p={ dx:0, dy:0, s:1, r:0 }; var o2=opt(S.tpv||{ img:null, front:null }); o2.adj={};
     Object.keys(keep).forEach(function(id){ var k=keep[id], b=JFSam.pRect(S.cut,o2,id,525,600).r, n={ dx:((k.r[0]+k.r[2]/2)-(b[0]+b[2]/2))/525, dy:((k.r[1]+k.r[3]/2)-(b[1]+b[3]/2))/600, s:k.r[3]/Math.max(1e-6,b[3]), r:k.a.r||0 }; if(k.a.f) n.f=true; S.adj[id]=n; });
     if(S.sel&&d==='n'&&(S.sel==='t'||S.sel==='b')) S.sel=null; $('itC').disabled=d==='n'; histBtns(); if($('barMain')) ui(); }
-  function mark(box,key){ [].forEach.call($(box).children,function(k){ k.setAttribute('aria-pressed', k.dataset[key]===S[key]); }); }
+  // 12/28 色：家族・2人・子供のデザイン（grad）は、同じ3つのボタンがグラデーション（朝焼け・夕空・虹）になる
+  //   お客さまが色を押すまでは、デザインごとの初めの色（c0。侍は赤）。押した後（S.cs）は、デザインを替えてもその色のまま
+  function colOf(d){ return S.cs ? S.c : (JFSam.TPL[d].c0||'red'); }
+  var SWG={ red:['linear-gradient(135deg,#FF7A6B,#FFB067 55%,#FFE07A)','cSun'], blue:['linear-gradient(135deg,#FF9CC8,#B9A2FF 50%,#7CC4FF)','cEve'], green:['linear-gradient(135deg,#F3AEB6,#F7DC9C 40%,#A8D8D2 70%,#C3B3E8)','cRain'] }, SWS={ red:['#E00010','cRed'], blue:['#0060E0','cBlue'], green:['#00A030','cGreen'] };
+  function swatch(){ var g=JFSam.TPL[S.d].grad; [].forEach.call($('cc').children,function(b){ var v=(g?SWG:SWS)[b.dataset.c], t=b.querySelector('[data-t]'); b.querySelector('.dot').style.background=v[0]; t.setAttribute('data-t',v[1]); t.textContent=T(v[1]); }); mark('cc','c'); }
+  function autoC(){ S.c=colOf(S.d); swatch(); }
+  function mark(box,key){ [].forEach.call($(box).children,function(k){ if(k.tagName!=='P') k.setAttribute('aria-pressed', k.dataset[key]===S[key]); }); }
   function designs(){
     var td=$('td'); td.innerHTML='';
     // 4人以上（AI が見つけた顔が JFSam.GROUP_MIN 以上）の写真だけ、大人数用の F・G も出す。3人以下は A〜E のまま
     // 先頭は［なし］（切り抜いた人だけ）。F・G の時も先頭
-    var many=S.cut && (S.cut.faces||[]).length>=JFSam.GROUP_MIN, ds=many?'nabcdefg':'nabcde';
+    var many=S.cut && (S.cut.faces||[]).length>=JFSam.GROUP_MIN, ds=many?'nabcdefg':'nabcde', NEW={ h:['gFam','FAMILY A'], i:['gFam','FAMILY B'], j:['gDuo','DUO'], k:['gKid','TOKYO KID'] }, gh='';
     if(!many && JFSam.TPL[S.d].group) setTpl('a');
-    ds.split('').forEach(function(d,i){
+    (ds+'hijk').split('').forEach(function(d,i){
+      if(NEW[d] && NEW[d][0]!==gh){ gh=NEW[d][0]; var hh=document.createElement('p'); hh.className='gh'; hh.textContent=T(gh); td.appendChild(hh); }
       var b=document.createElement('button'); b.dataset.d=d; b.setAttribute('aria-pressed', d===S.d);
       var im=document.createElement('img'); im.className='chk'; im.alt='';
-      im.src = d==='n' ? (S.cut ? JFSam.compose(S.cut,{ d:'n', filter:S.filter, pos:'center', size:'big', fitAll:true },288,330).toDataURL('image/png') : '') : 'tpl/th_'+d+'_'+S.c+'.png';   // 12/18 運営「なしの絵で人がはみ出している」：見本の絵は人の全体（刀・腕も）が入る大きさ
-      b.appendChild(im); b.appendChild(document.createTextNode(d==='n' ? T('none') : String.fromCharCode(64+ds.slice(1).indexOf(d)+1)));
-      b.onclick=function(){ setTplKeep(d); mark('td','d'); paint(); };
+      im.src = d==='n' ? (S.cut ? JFSam.compose(S.cut,{ d:'n', filter:S.filter, pos:'center', size:'big', fitAll:true },288,330).toDataURL('image/png') : '') : 'tpl/th_'+d+'_'+colOf(d)+'.png';   // 12/18 運営「なしの絵で人がはみ出している」：見本の絵は人の全体（刀・腕も）が入る大きさ
+      b.appendChild(im); b.appendChild(document.createTextNode(d==='n' ? T('none') : NEW[d] ? NEW[d][1] : String.fromCharCode(64+ds.slice(1).indexOf(d)+1)));
+      b.onclick=function(){ setTplKeep(d); autoC(); mark('td','d'); paint(); };
       td.appendChild(b);
     });
   }
   var painting=0;
   async function paint(){ drSoon(); var my=++painting; var t=await tplImgs(false); if(my!==painting) return; S.tpv=t; var c=JFSam.compose(S.cut,opt(t),1575,1800); var x=$('pv').getContext('2d'); x.clearRect(0,0,1575,1800); /* 12/15 運営「テンプレートも画質よく」：さらに1.5倍（タブレットの画面の細かさに合わせる） */ x.drawImage(c,0,0); /* 12/15 運営「画質悪くなってる」：画面の絵を2倍の細かさに（前は 525x600 を引きのばしていた） */ frameDraw(); }
-  $('cc').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; S.c=b.dataset.c; mark('cc','c'); designs(); paint(); };
+  $('cc').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; S.c=b.dataset.c; S.cs=true; mark('cc','c'); designs(); paint(); };
 
   // ---- なぞって消す（2人以上写っている時だけ）----
   //   切り抜きの不透明な所をつながった塊に分け、人くらいの大きさの塊が2つ以上なら、下の帯に［なぞって消す］を出す。
@@ -293,7 +301,7 @@
   //   全部もどすも1つの操作として記録する（元に戻すで、全部もどす前に戻れる）。記録は 30 まで
   var UNDO=[], REDO=[], NUD=null;
   function snap(){ return { adj:JSON.parse(JSON.stringify(S.adj)), al:alSnap(), ex:S.ex.slice(), tx:JSON.parse(JSON.stringify(S.tx||[])), d:S.d }; }
-  function restore(z){ if(z.d && z.d!==S.d){ S.d=z.d; S.pos=JFSam.TPL[z.d].pos; S.size='big'; $('itC').disabled=z.d==='n'; if($('td').children.length) mark('td','d'); }   // 12/18 ↶ でデザインも元に戻す
+  function restore(z){ if(z.d && z.d!==S.d){ S.d=z.d; S.pos=JFSam.TPL[z.d].pos; S.size='big'; $('itC').disabled=z.d==='n'; if($('td').children.length) mark('td','d'); autoC(); }   // 12/18 ↶ でデザインも元に戻す
     S.adj=JSON.parse(JSON.stringify(z.adj)); if(z.ex) S.ex=z.ex.slice(); if(z.tx) S.tx=JSON.parse(JSON.stringify(z.tx)); if(S.sel && !selOk(S.sel)) S.sel=null; if(BR.on && !selOk(BR.q)) brushOff(); alRestore(z.al); }
   function atStart(){ return ['p','t','b'].every(function(q){ return JFSam.isId(S.adj[q]); }) && !S.adj.o && !S.ex.length && !(S.tx||[]).length && !hasHid() && CUTS.every(function(c){ return c._al.cur===c._al.orig; }); }
   function histBtns(){ $('bUndo').disabled=!UNDO.length; $('bRedo').disabled=!REDO.length; $('bEraseAll').disabled=atStart(); }
@@ -309,7 +317,7 @@
   //   動かせる範囲：物の真ん中が画面の外へ出ない（＝物の半分より外へは出ない）。大きさは 0.5〜2倍
   //   回すのは、0度の近くで吸いつく（SNAP 度以内なら 0度）（±3度。12/14 運営の決め）
   var SNAP=3, NSTEP=0.01; // NSTEP：微調整の矢印1回で動く量＝写真の幅の 1%（上下も同じ長さ。12/14 運営の決め）
-  var LYR={ n:'p', a:'bpt', b:'btpg', c:'btp', d:'btp', e:'btp', f:'bpt', g:'bpt' }; // レイヤーの並び（上に重なる物から）
+  var LYR={ n:'p', a:'bpt', b:'btpg', c:'btp', d:'btp', e:'btp', f:'bpt', g:'bpt', h:'bpt', i:'bpt', j:'bpt', k:'btpg' }; // レイヤーの並び（上に重なる物から）
   var NAME={ p:'人', t:'文字', b:'帯', g:'背景' };   // 12/18 画面の言葉は T('lyPerson') ほか（これは記録の名前だけ）
   var ICON={ p:'<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>',
     t:'<svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>',
@@ -736,7 +744,7 @@
     if(!S.did || (S.ddone && ch)){ S.did='d'+Date.now()+Math.random().toString(36).slice(2,7); S.ddone=false; }
     if(done) S.ddone=true; S.dsig=g;
     var tx=(S.tx||[]).filter(function(x){ return x.s.trim(); }), ps=[{ id:'p', cut:S.cut, name:S.mname, file:S.mfile }].concat(S.ex);
-    var rec={ id:S.did, day:drToday(), at:Date.now(), done:S.ddone, th:thumbUrl(), st:JSON.parse(JSON.stringify({ d:S.d, c:S.c, filter:S.filter, adj:S.adj, tx:tx })) };
+    var rec={ id:S.did, day:drToday(), at:Date.now(), done:S.ddone, th:thumbUrl(), st:JSON.parse(JSON.stringify({ d:S.d, c:S.c, cs:!!S.cs, filter:S.filter, adj:S.adj, tx:tx })) };
     var al=ps.map(function(p){ var z=erased(p.cut); return z?packAl(z):null; }); rec.p=ps.map(function(p){ return { id:p.id, base:baseOf(p.name), file:p.name?null:p.file, own:!p.cut.info.pc }; });
     DRQ=Promise.all(al).then(function(m){ m.forEach(function(x,i){ rec.p[i].al=x; }); return drReq('readwrite',function(st){ return st.put(rec); }); }).then(function(){ return true; },function(e){ tm('残せませんでした：'+(e&&e.message||e)); return false; });
     return DRQ; }
@@ -760,10 +768,10 @@
         jobs.push({ nm:nm, o:nm&&!p.own?prep(nm):cutJob(nm?{ name:nm, own:true }:{ file:p.file }) }); }
       for(i=0;i<jobs.length;i++) res.push(await waitJob(jobs[i].o,W,0.01+0.84*i/jobs.length,0.01+0.84*(i+1)/jobs.length,i===0));
       resetAll(); CARD=jobs[0].nm||null; S.inImg=res[0].img; S.cut=cutOf(res[0]); eraseSetup();
-      var put=function(){ var z=JSON.parse(JSON.stringify(rec.st)); S.d=z.d; S.c=z.c; S.filter=z.filter; S.pos=JFSam.TPL[z.d].pos; S.size='big'; S.adj=z.adj; S.tx=z.tx; $('itC').disabled=z.d==='n'; };
+      var put=function(){ var z=JSON.parse(JSON.stringify(rec.st)); S.d=z.d; S.c=z.c; S.cs=z.cs!==false; S.filter=z.filter; S.pos=JFSam.TPL[z.d].pos; S.size='big'; S.adj=z.adj; S.tx=z.tx; $('itC').disabled=z.d==='n'; };
       for(i=1;i<res.length;i++) S.ex.push({ id:rec.p[i].id, cut:cutOf(res[i]), name:jobs[i].nm, file:rec.p[i].file });
       for(i=0;i<res.length;i++) await putAl(i?S.ex[i-1].cut:S.cut,rec.p[i].al);
-      put(); mark('cc','c'); W.set(0.86,T('wFin')); await frame(); designs(); put(); mark('td','d'); await thumbs(function(k,n){ W.set(0.86+0.12*k/n,T('wFin')); });
+      put(); swatch(); W.set(0.86,T('wFin')); await frame(); designs(); put(); mark('td','d'); await thumbs(function(k,n){ W.set(0.86+0.12*k/n,T('wFin')); });
       UNDO=[]; REDO=[]; histBtns(); await paint(); drBegin(jobs[0].nm,rec.p[0].file,rec); show(2); ui(); window.__done={ draft:rec.id, ex:S.ex.length }; }
     catch(e){ $('err').hidden=false; $('err').textContent=T('readFail')+'（'+(e&&e.message||e)+'）'; window.__done={ error:String(e) }; if(!S.cut) show(1); }
     finally{ W.done(); $('ph').hidden=true; kOpen=false; numShow(); } }
@@ -839,7 +847,7 @@
   function resetAll(){ drSave(); CUTS.forEach(function(c){ if(erased(c)) setAlpha(c._al.orig,c); });   /* 先に用意した切り抜きと同じ物なので、消しゴムの跡を戻してから手放す（次に新しく作る時に欠けたままにしない） */
     S.dsig=null; S.did=null; S.ddone=false; S.mname=''; S.mfile=null; QRN++; $('qrSide').hidden=true; S.saved=false; S.final=null; S.saveF=null; S.saveP=null; S.finalName=S.finalUrl=null; koboMsg('',''); koboGo(null);
     if(BR.on) brushOff(); BR.mode='e'; BR.size=24; $('brS').value='24'; ER=null; CUTS=[]; vzReset(); S.sel=null; S.ex=[]; S.tx=[]; TXE=null; TXD={ font:'bold', col:null }; $('txIn').value='';
-    $('itC').disabled=false; $('pvw').classList.remove('erase'); $('pvd').getContext('2d').clearRect(0,0,525,600); S.cut=null; S.d='a'; S.c='red'; S.filter='plane'; S.pos=JFSam.TPL.a.pos; S.size='big'; mark('cc','c');
+    $('itC').disabled=false; $('pvw').classList.remove('erase'); $('pvd').getContext('2d').clearRect(0,0,525,600); S.cut=null; S.d='a'; S.c='red'; S.cs=false; S.filter='plane'; S.pos=JFSam.TPL.a.pos; S.size='big'; swatch();
     if(SH) sheet(null); $('menu').hidden=true; S.adj=JFSam.ADJ0(); UNDO=[]; REDO=[]; NUD=null; histBtns(); }
   $('bNext').onclick=function(){ var used=usedNames(), pn=PICKNUM; CARD=null;
     if(used.length){ Promise.all(used.map(function(n){ return K.done(n); })).then(function(){ used.forEach(function(n){ delete PREP[n]; }); if(!pn) return; return K.findAllX(pn).then(function(rest){ rest=rest.filter(function(x){ return used.indexOf(x.name)<0; }); if(rest.length) kPickShow(rest,true); else PICKNUM=''; }); },function(e){ $('err').textContent='前のお客さまの写真を「終わり」にできませんでした（'+e.message+'）'; $('err').hidden=false; }); }
@@ -890,7 +898,7 @@
     if(x.w===S.final.w){ for(var i=0;i<a.length;i+=4){ if(!a[i+3]) continue; for(var k=0;k<4;k++){ var dd=Math.abs(a[i+k]-b[i+k]); if(dd>mx) mx=dd; sum+=dd; n++; } } }
     return { a:out[0], b:out[1], maxDiff:mx, meanDiff:n?sum/n:0, how:x.how, size:x.blob.size, full:S.final.blob.size, w:x.w, h:x.h }; };   // 試験用：保存の物を max 以下に縮めて、大きさ・透明の数を返す
   window.__person=function(f){ return JFSam.person(S.cut,f).toDataURL('image/png'); };
-  window.__shot=async function(o){ if(o.d){ S.c=o.c||'red'; setTpl(o.d); mark('cc','c'); designs(); } if(o.filter){ S.filter=o.filter; [].forEach.call($('th').children,function(k){ k.setAttribute('aria-pressed', k.dataset.f===S.filter); }); } await paint(); return true; };
+  window.__shot=async function(o){ if(o.d){ S.c=o.c||'red'; S.cs=true; setTpl(o.d); swatch(); designs(); } if(o.filter){ S.filter=o.filter; [].forEach.call($('th').children,function(k){ k.setAttribute('aria-pressed', k.dataset.f===S.filter); }); } await paint(); return true; };
   window.__inPng=function(){ var c=document.createElement('canvas'); c.width=S.inImg.width; c.height=S.inImg.height; c.getContext('2d').putImageData(S.inImg,0,0); return c.toDataURL('image/png'); };
   window.__cutPng=function(){ var c=document.createElement('canvas'); c.width=S.cut.rgba.width; c.height=S.cut.rgba.height; var x=c.getContext('2d'); var id=x.createImageData(c.width,c.height); id.data.set(S.cut.rgba.data); x.putImageData(id,0,0); return c.toDataURL('image/png'); };
 })();
