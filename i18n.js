@@ -38,6 +38,7 @@
     pickAfter:['この組の写真が、あと {n} 枚あります。次にデザインする写真を選んでください','{n} more photos for your group. Choose the next photos to design','您这组还有 {n} 张照片。请选择接下来要设计的照片','Il reste {n} photos. Choisissez les suivantes','Quedan {n} fotos. Elige las siguientes'],
     pickAdd:['足す写真を選んでください（あと {m} 枚まで）','Choose photos to add (up to {m} more)','请选择要添加的照片（还可加 {m} 张）','Choisissez les photos à ajouter ({m} de plus max.)','Elige las fotos que añadir (hasta {m} más)'],
     pickNone:['使う写真を押してください','Tap the photos you want','请点选要使用的照片','Touchez les photos à utiliser','Toca las fotos que quieras'],
+    usedTag:['作成ずみ','Used','已制作','Déjà utilisée','Ya usada'],
     pickGo:['選んだ {n} 枚でデザインする','Design with {n} selected','用所选的 {n} 张设计','Créer avec {n} photo(s)','Diseñar con {n}'],
     pickAddGo:['選んだ {n} 枚を足す','Add {n} selected','添加所选的 {n} 张','Ajouter {n} photo(s)','Añadir {n}'],
     pickMax:['{m} 枚まで選べます','You can choose up to {m}','最多可选 {m} 张','{m} photos maximum','Máximo {m}'],

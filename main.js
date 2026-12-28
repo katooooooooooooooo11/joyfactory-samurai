@@ -95,7 +95,7 @@
   var CUTV='k2026-12-18', MEMO_DAYS=14, MEMO_MAX=40, MEMO_DB=null;
   function memoDb(){ if(MEMO_DB) return MEMO_DB; MEMO_DB=new Promise(function(ok){ try{ var q=indexedDB.open('jf-sam-cut',1); q.onupgradeneeded=function(){ var st=q.result.createObjectStore('cut',{ keyPath:'k' }); st.createIndex('at','at'); }; q.onsuccess=function(){ ok(q.result); }; q.onerror=function(){ ok(null); }; }catch(e){ ok(null); } }); return MEMO_DB; }
   function memoReq(mode,fn){ return memoDb().then(function(db){ if(!db) return null; return new Promise(function(ok){ try{ var tx=db.transaction('cut',mode), q=fn(tx.objectStore('cut')); tx.oncomplete=function(){ ok(q&&q.result); }; tx.onerror=tx.onabort=function(){ ok(null); }; }catch(e){ ok(null); } }); }); }
-  async function memoKey(src){ var id=src.name; if(!id){ try{ var h=new Uint8Array(await crypto.subtle.digest('SHA-256',await src.file.arrayBuffer())); id='f:'+Array.prototype.map.call(h.slice(0,12),function(b){ return (b<16?'0':'')+b.toString(16); }).join(''); }catch(e){ return null; } } return id+'|'+LONG+'|'+CUTV; }
+  async function memoKey(src){ var id=src.name&&src.name.replace(/^done\//,'raw/');   /* 終わりにした後も、覚えた切り抜きを使う */ if(!id){ try{ var h=new Uint8Array(await crypto.subtle.digest('SHA-256',await src.file.arrayBuffer())); id='f:'+Array.prototype.map.call(h.slice(0,12),function(b){ return (b<16?'0':'')+b.toString(16); }).join(''); }catch(e){ return null; } } return id+'|'+LONG+'|'+CUTV; }
   async function memoGet(k,img){ if(!k) return null; var t0=performance.now(), v=await memoReq('readonly',function(st){ return st.get(k); });
     if(!v || Date.now()-v.at>MEMO_DAYS*864e5 || v.w!==img.width || v.h!==img.height) return null;
     try{ var bm=await createImageBitmap(v.png,{ premultiplyAlpha:'none', colorSpaceConversion:'none' }), c=document.createElement('canvas'); c.width=v.w; c.height=v.h; var x=c.getContext('2d',{ willReadFrequently:true }); x.drawImage(bm,0,0); if(bm.close) bm.close();
@@ -549,7 +549,7 @@
   function addErr(m){ if(SH!=='L') sheet('L'); var e=$('addErr'); if(e){ e.textContent=m; e.hidden=!m; } }
   async function addOpen(){ if(ADDING || 1+S.ex.length>=EXMAX) return; addErr('');
     if(!(PICKNUM && K && K.isIn())){ $('fAdd').click(); return; }
-    var all; try{ all=(await K.findAllX(PICKNUM)).filter(function(g){ return usedNames().indexOf(g.name)<0; }); }
+    var all; try{ all=(await findToday(PICKNUM)).filter(function(g){ return usedNames().indexOf(g.name)<0; }); }
     catch(e){ addErr(e.message); return; }
     if(!all.length){ addErr(T('noMore')); return; }
     kPickShow(all,false,true); }
@@ -667,7 +667,7 @@
   var QRN=0, QR_ON=true;   // 2026-12-18 運営「QRいいよ」：リンクを知っている人は見られる・期限なし・2週間で写真を消すと使えなくなる。切る時は false
   async function qrMake(blob){ var my=++QRN, side=$('qrSide'); if(!QR_ON || !(K && K.isIn())){ side.hidden=true; return; }
     side.hidden=false; $('qrWait').hidden=false; $('qrWait').textContent=T('qrMaking'); var x=$('qrc').getContext('2d'); x.clearRect(0,0,448,448);
-    try{ blob=await blob; if(my!==QRN) return; var key=''; if(CARD){ var m=/^raw\/\d+_([a-z0-9-]+)\.jpg$/.exec(CARD); key=m?m[1]:''; }
+    try{ blob=await blob; if(my!==QRN) return; var key=''; if(CARD){ var m=/^(?:raw|done)\/\d+_([a-z0-9-]+)\.jpg$/.exec(CARD); key=m?m[1]:''; }
       var name=await K.putFinal(blob,key); if(my!==QRN) return; var url=await K.sign(name); if(my!==QRN) return;
       S.finalName=name; S.finalUrl=url; var q=qrcode(0,'M'); q.addData(url); q.make();
       var n=q.getModuleCount(), m4=4, cell=448/(n+2*m4); x.fillStyle='#fff'; x.fillRect(0,0,448,448); x.fillStyle='#000';
@@ -706,8 +706,16 @@
   var K=window.JFKumo, CARD=null, kOpen=false, NUMV='', swept=false; // kOpen＝写真を読んでいる間は押せない（2回開かないように）
   function kShow(){ var on=!!(K && K.isIn()); $('kOut').hidden=on; $('kOn').hidden=!on; numShow(); if(on && !swept){ swept=true; K.sweep().catch(function(){ swept=false; }); } }
   function numShow(){ $('numv').textContent=NUMV||'—'; $('numv').classList.toggle('empty',!NUMV); [].forEach.call($('pad').children,function(b){ b.disabled=kOpen || (b.dataset.k==='go' && !NUMV); }); }
+  // 12/28 運営「次のお客様へを押したら終わりとかやめない？戻れるように救済いるよ」：［次のお客さまへ］の後でも、その日のうちは同じ QR・番号で開き直せる。
+  //   「終わり」（done/ へ移す）は残す＝2階のスマホが「まだデザインしていない写真」を数えているため。ここでは、今日 done/ に入った同じ組の写真を後ろに足して返す（used＝作成ずみ）。
+  //   今日の分だけ（バンドの番号は毎日 1 から）。done/ を読めない時は今まで通り（raw/ だけ）。2階で「前の写真と置き換える」で外した写真も同じ印で出る（見分ける印が無い）
+  function dayJ(t){ return new Date(t+9*3600e3).toISOString().slice(0,10); }
+  async function findToday(num){ var a=await K.findAllX(num), u=[];
+    try{ var k0=K.norm(num); if(k0){ var ks=await K.expand([k0]), td=dayJ(Date.now()), have=a.map(function(g){ return g.name.replace(/^raw\//,''); });
+      u=(await K.names('done/')).filter(function(g){ return dayJ(g.at)===td && have.indexOf(g.name.replace(/^done\//,''))<0 && g.nums.some(function(k){ return ks.indexOf(k)>=0; }); }).sort(function(x,y){ return x.at-y.at; }); } }catch(e){ u=[]; }
+    u.forEach(function(g){ g.used=true; }); return a.concat(u); }
   async function kOpenNum(){ if(!NUMV || kOpen) return; kOpen=true; numShow(); $('err').hidden=true;
-    try{ var all=await K.findAllX(NUMV);
+    try{ var all=await findToday(NUMV);
       if(!all.length) throw new Error(T('noPhotoNum',{ n:NUMV }));
       PICKNUM=NUMV; NUMV='';
       await kGroup(all); }
@@ -716,7 +724,7 @@
   // 12/15 運営「1つのバーコードで複数写真を上げたい」：その番号の写真が2枚以上なら並べる。終えたら残りをまた出す
   //   12/18 運営「複数枚の写真を選べない」：チェックで選ぶ（5枚まで・初めは印なし＝12/28）→ 選んだ全部を人のレイヤーに（1枚目が主の人）
   var PICKNUM='', PK=null;
-  async function kGroup(all){ all.forEach(function(g){ prep(g.name); });   // 12/18 組が分かった時点で、後ろで切り抜きを始めておく（開いた時は出すだけ）
+  async function kGroup(all){ all.forEach(function(g){ if(!g.used) prep(g.name); });   // 12/18 組が分かった時点で、後ろで切り抜きを始めておく（開いた時は出すだけ）
     if(all.length===1) await kOpenMany([all[0].name]); else kPickShow(all,false); }
   async function kOpenMany(names){ CARD=names[0]; await run(null, names[0], names.slice(1)); }
   async function kOpenOne(name){ await kOpenMany([name]); }
@@ -729,7 +737,7 @@
     $('kPickT').textContent=add ? T('pickAdd',{ m:max }) : after ? T('pickAfter',{ n:all.length }) : T('pickT',{ n:all.length, m:max });
     $('kPickE').hidden=true;
     var G=$('kPickG'); G.innerHTML=''; $('kPick').hidden=false;
-    all.forEach(function(g,i){ prep(g.name); var b=document.createElement('button'); b.type='button'; b.dataset.n=g.name; b.setAttribute('aria-label',T('nth',{ n:i+1 })); b.innerHTML='<b>'+(i+1)+'</b><i></i>'; G.appendChild(b);
+    all.forEach(function(g,i){ if(!g.used) prep(g.name); var b=document.createElement('button'); b.type='button'; b.dataset.n=g.name; b.setAttribute('aria-label',T('nth',{ n:i+1 })+(g.used?'・'+T('usedTag'):'')); b.innerHTML='<b>'+(i+1)+'</b><i></i>'; if(g.used){ var em=document.createElement('em'); em.textContent=T('usedTag'); b.appendChild(em); }   /* 作成ずみは開く時に用意する（先に切らない＝重くしない） */ G.appendChild(b);
       K.get(g.name).then(function(bl){ var im=new Image(); im.alt=''; im.src=URL.createObjectURL(bl); b.insertBefore(im,b.firstChild); },function(){});
       b.onclick=function(){ var k=PK.sel.indexOf(g.name); $('kPickE').hidden=true;
         if(k>=0) PK.sel.splice(k,1); else if(PK.sel.length>=PK.max){ $('kPickE').textContent=T('pickMax',{ m:PK.max }); $('kPickE').hidden=false; } else PK.sel.push(g.name);
@@ -795,7 +803,7 @@
     var r; try{ r=await JFQRBand.scan(); }catch(e){ m.textContent=e.message; m.hidden=false; return; }
     if(!r || kOpen) return; kOpen=true; numShow(); $('kQr').disabled=true;
     // 12/18 運営「QR が機能していない」：2階で番号だけ（予約外など）で上げた写真は名前に u{お客さまの番号} が無い → 館内のデータで同じ組のバンドの番号を引いて探し直す（findAllX）
-    try{ var all=await K.findAllX(r.key);
+    try{ var all=await findToday(r.key);
       if(!all.length){ m.textContent=T('noPhotoQr'); m.hidden=false; $('kOn').hidden=false; $('numv').scrollIntoView({ block:'center' }); }
       else { PICKNUM=r.key; NUMV=''; await kGroup(all); } }
     catch(e){ m.textContent=e.message; m.hidden=false; if(!K.isIn()) kShow(); }
