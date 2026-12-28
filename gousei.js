@@ -28,6 +28,14 @@
     j: { back: true, front: { rect: [0, 0.88, 1, 1] }, x: X3, pos: 'center', h: { big: 0.62, small: 0.48 }, foot: 0.868, gw: 0.86, edge: 4, grad: true, c0: 'red', date: [511, 553, 13] },
     k: { back: true, front: 'white', frOne: true, bandFront: true, x: X3, pos: 'center', h: { big: 0.775, small: 0.60 }, foot: 0.868, gw: 0.92, edge: 4, grad: true, c0: 'red', date: [511, 584, 12] },
     // 12/28 雑誌 l・m・o／ストリート q・r・s／レトロ t・u・v／シンプル w・x・y（12種類・色は3通り）。絵は 21_ジャンル別デザイン_案\焼く2 で作る。n・p は使わない（n＝なし・p＝人の層）
+    // 12/28 ポスター（画面の名前。「広告」はお客さまが広告を見せられると思うので使わない）：面（clip）いっぱいに人を大きく・面の外は切る。面は動かない・字（front）だけ動く。mono＝人を白黒・wb＝字が人の後ろ・shade＝白い字の下を暗くする。
+    //   大文字の名前は Windows で小文字と同じファイルになるので、絵は src（ad1〜ad6）で持つ
+    A: { src: 'ad1', back: true, front: 'white', frOne: true, clip: [70, 20, 385, 528], top: 40, ph: 760, shade: [330, 548, 0.42], x: X3, pos: 'center', h: { big: 1, small: 0.8 }, foot: 0.9, c0: 'red', date: [455, 581, 12] },
+    B: { src: 'ad2', back: true, front: 'white', frOne: true, clip: [102, 20, 321, 400], top: 34, ph: 610, mono: true, x: X3, pos: 'center', h: { big: 1, small: 0.8 }, foot: 0.9, c0: 'red', date: [423, 581, 12] },
+    C: { src: 'ad3', back: true, front: 'white', frOne: true, clip: [82, 20, 361, 528], top: 112, ph: 690, shade: [330, 548, 0.4], x: X3, pos: 'center', h: { big: 1, small: 0.8 }, foot: 0.9, c0: 'red', date: [443, 581, 12] },
+    D: { src: 'ad4', back: true, front: 'white', frOne: true, clip: [14, 20, 316, 528], top: 40, ph: 760, x: X3, pos: 'center', h: { big: 1, small: 0.8 }, foot: 0.9, c0: 'red', date: [511, 581, 12] },
+    E: { src: 'ad5', back: true, front: 'white', frOne: true, clip: [14, 20, 497, 528], top: 96, ph: 790, wb: true, x: X3, pos: 'center', h: { big: 1, small: 0.8 }, foot: 0.9, c0: 'red', date: [511, 581, 12] },
+    F: { src: 'ad6', back: true, front: 'white', frOne: true, clip: [62, 20, 401, 528], top: 40, ph: 760, mono: true, shade: [330, 548, 0.5], x: X3, pos: 'center', h: { big: 1, small: 0.8 }, foot: 0.9, c0: 'red', date: [463, 581, 12] },
     l: { back: true, front: { rect: [0, 545/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.72, small: 0.56 }, foot: 0.893, gw: 0.8, edge: 4, c0: 'red', date: [485, 572, 12] },
     m: { back: true, front: { rect: [0, 545/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.69, small: 0.54 }, foot: 0.893, gw: 0.8, edge: 4, c0: 'red', date: [485, 572, 12] },
     o: { back: true, front: { rect: [0, 528/600, 1, 1] }, x: X3, pos: 'center', h: { big: 0.6, small: 0.47 }, foot: 0.866, gw: 0.86, edge: 4, c0: 'red', date: [495, 556, 12] },
@@ -125,16 +133,17 @@
   }
 
   // フィルターをかけた人（切り抜きの大きさのまま・フィルターごとに1回だけ作って覚えておく）
-  function person(cut, filter) {
-    cut._f = cut._f || {};
-    if (cut._f[filter]) return cut._f[filter];
+  function person(cut, filter, mono) {
+    cut._f = cut._f || {}; var key = filter + (mono ? '|m' : '');
+    if (cut._f[key]) return cut._f[key];
     var bb = cut.bbox || (cut.bbox = bbox(cut.rgba));
     var src = document.createElement('canvas'); src.width = bb.w; src.height = bb.h;
     var sctx = src.getContext('2d'), img = sctx.createImageData(bb.w, bb.h), sd = cut.rgba.data, W = cut.rgba.width;
     for (var y = 0; y < bb.h; y++) { var o = ((y + bb.y) * W + bb.x) * 4; img.data.set(sd.subarray(o, o + bb.w * 4), y * bb.w * 4); }
     filterPixels(img.data, bb.w, bb.h, filter, bb.h / 110);
+    if (mono) for (var q = 0, D = img.data; q < D.length; q += 4) { var g = 0.3 * D[q] + 0.59 * D[q + 1] + 0.11 * D[q + 2]; D[q] = D[q + 1] = D[q + 2] = g; }
     sctx.putImageData(img, 0, 0);
-    return (cut._f[filter] = src);
+    return (cut._f[key] = src);
   }
 
   // 人の置き方（大きさと位置）。画面のなぞって消す所も同じ計算を使う
@@ -146,7 +155,7 @@
 //   回すのは、その物の真ん中を軸にする（12/14 Canva 型で足した）
   //   割合で持つので、画面の見本（525x600）と出来上がり（4200x4800）で同じ所に入る。動かしていない時は今までと1画素も同じ
   //   帯の範囲（テンプレートの絵の中の割合）。文字＝テンプレートの字のうち、帯の範囲の外の全部
-  var BAND = { l: [0, 545 / 600, 1, 1], m: [0, 545 / 600, 1, 1], o: [0, 528 / 600, 1, 1], q: [0, 534 / 600, 1, 1], r: [0, 532 / 600, 1, 1], s: [0, 555 / 600, 1, 1], t: [0, 562 / 600, 1, 1], u: [0, 545 / 600, 1, 1], v: [0, 540 / 600, 1, 1], w: [0, 524 / 600, 1, 1], x: [0, 520 / 600, 1, 1], y: [0, 556 / 600, 1, 1], a: [0, 0.905, 1, 1], b: [116 / 525, 515 / 600, 408 / 525, 546 / 600], c: [110 / 525, 455 / 600, 415 / 525, 510 / 600], d: [260 / 525, 398 / 600, 516 / 525, 432 / 600], e: [440 / 525, 365 / 600, 522 / 525, 462 / 600],
+  var BAND = { A: [0, 552 / 600, 1, 1], B: [0, 552 / 600, 1, 1], C: [0, 552 / 600, 1, 1], D: [0, 552 / 600, 1, 1], E: [0, 552 / 600, 1, 1], F: [0, 552 / 600, 1, 1], l: [0, 545 / 600, 1, 1], m: [0, 545 / 600, 1, 1], o: [0, 528 / 600, 1, 1], q: [0, 534 / 600, 1, 1], r: [0, 532 / 600, 1, 1], s: [0, 555 / 600, 1, 1], t: [0, 562 / 600, 1, 1], u: [0, 545 / 600, 1, 1], v: [0, 540 / 600, 1, 1], w: [0, 524 / 600, 1, 1], x: [0, 520 / 600, 1, 1], y: [0, 556 / 600, 1, 1], a: [0, 0.905, 1, 1], b: [116 / 525, 515 / 600, 408 / 525, 546 / 600], c: [110 / 525, 455 / 600, 415 / 525, 510 / 600], d: [260 / 525, 398 / 600, 516 / 525, 432 / 600], e: [440 / 525, 365 / 600, 522 / 525, 462 / 600],
     h: [0, 0.88, 1, 1], i: [0, 0.878, 1, 1], j: [0, 0.88, 1, 1], k: [0, 0.93, 1, 1] };
   var ADJ0 = function () { return { p: { dx: 0, dy: 0, s: 1, r: 0 }, t: { dx: 0, dy: 0, s: 1, r: 0 }, b: { dx: 0, dy: 0, s: 1, r: 0 } }; };
   function isId(a) { return !a || (Math.abs(a.dx) < 1e-9 && Math.abs(a.dy) < 1e-9 && Math.abs(a.s - 1) < 1e-9 && Math.abs(a.r || 0) < 1e-9 && !a.f); }
@@ -170,7 +179,7 @@
     var P = place(cut, o0, outW, outH), base = { p: [P.dx, P.dy, P.dw, P.dh] };
     if (L.none) { base.t = [0, 0, 0, 0]; base.b = [0, 0, 0, 0]; } // なし：字と帯はない（選べない）
     else if (L.group) { base.t = P.title; base.b = P.band; }
-    else { var T = titleBox(o.d, o.img), B = BAND[o.d]; base.t = [T[0] * outW, T[1] * outH, (T[2] - T[0]) * outW, (T[3] - T[1]) * outH]; base.b = [B[0] * outW, B[1] * outH, (B[2] - B[0]) * outW, (B[3] - B[1]) * outH]; }
+    else { var T = titleBox(o.d, L.clip && o.front || o.img), B = BAND[o.d]; base.t = [T[0] * outW, T[1] * outH, (T[2] - T[0]) * outW, (T[3] - T[1]) * outH]; base.b = [B[0] * outW, B[1] * outH, (B[2] - B[0]) * outW, (B[3] - B[1]) * outH]; }
     var A = o.adj || ADJ0(), now = {}, rot = {}; ['p', 't', 'b'].forEach(function (q) { now[q] = adjRect(base[q], A[q], outW, outH); rot[q] = (A[q] && A[q].r) || 0; });
     return { base: base, now: now, rot: rot };
   }
@@ -180,7 +189,22 @@
     var r = adjRect([P0.dx, P0.dy, P0.dw, P0.dh], o.adj.p, outW, outH), P = {}, k; for (k in P0) P[k] = P0[k];
     P.dx = r[0]; P.dy = r[1]; P.dw = r[2]; P.dh = r[3]; P.scale = P0.scale * o.adj.p.s; return P;
   }
+  // 広告：体の真ん中を面の真ん中に。頭の上（top）から描いて足は面の下で切る。背が足りない写真は面の下にそろえる（宙に浮かせない）
+  function placeClip(cut, L, o, outW) {
+    var u = outW / 525, C = L.clip, bb = cut.bbox || (cut.bbox = bbox(cut.rgba)), W = cut.rgba.width, d = cut.rgba.data, x, y, n, a = -1, b = -1, col = function (x) { var n = 0; for (var y = bb.y; y < bb.y + bb.h; y += 2) if (d[(y * W + x) * 4 + 3] > 128) n += 2; return n / bb.h; };
+    for (x = bb.x; x < bb.x + bb.w; x++) if (col(x) > 0.035) { if (a < 0) a = x; b = x; } // 刀のように細い所は体に数えない
+    if (a < 0) { a = bb.x; b = bb.x + bb.w - 1; }
+    var bw = b - a + 1, cL = bb.x <= 1 && col(0) >= FIT.edge, cR = bb.x + bb.w >= W - 1 && col(W - 1) >= FIT.edge, k = o.size === 'small' ? 0.8 : 1;
+    var s = (cL && cR) ? C[2] / bb.w : Math.min(L.ph * k / bb.h, 0.98 * C[2] / bw); if ((cut.faces || []).length === 1 && bb.h * s < 0.8 * C[3]) s = Math.min(s * 1.3, 0.8 * C[3] / bb.h); // 1人で横に構えた写真：腕や刀の先は切れてよいので、人を大きく
+    var dw = bb.w * s, dh = bb.h * s;
+    var dx = C[0] + C[2] / 2 - ((a + b + 1) / 2 - bb.x) * s, dy = Math.max(L.top, C[1] + C[3] - dh);
+    if (cL) dx = C[0]; else if (cR) dx = C[0] + C[2] - dw;
+    return { scale: s * u, dw: dw * u, dh: dh * u, dx: dx * u, dy: dy * u };
+  }
+  function clipIn(ctx, d, outW, fn) { var C = TPL[d].clip, u = outW / 525; if (!C) { fn(); return; } ctx.save(); ctx.beginPath(); ctx.rect(C[0] * u, C[1] * u, C[2] * u, C[3] * u); ctx.clip(); fn(); ctx.restore(); }
+  function shadeIn(ctx, d, outW) { var S = TPL[d].shade; if (!S) return; var u = outW / 525, C = TPL[d].clip, g = ctx.createLinearGradient(0, S[0] * u, 0, S[1] * u); g.addColorStop(0, 'rgba(20,14,10,0)'); g.addColorStop(1, 'rgba(20,14,10,' + S[2] + ')'); ctx.fillStyle = g; ctx.fillRect(C[0] * u, S[0] * u, C[2] * u, (C[1] + C[3] - S[0]) * u); }
   function place0(cut, o, outW, outH) {
+    if (TPL[o.d].clip) return placeClip(cut, TPL[o.d], o, outW);
     if (TPL[o.d].none) return placeNone(cut, outW, outH, o);
     if (TPL[o.d].group) return placeGroup(cut, TPL[o.d], outW, outH);
     var L = TPL[o.d], bb = cut.bbox || (cut.bbox = bbox(cut.rgba)), W = cut.rgba.width, pos = o.pos || L.pos;
@@ -271,7 +295,7 @@
     var L = TPL[o.d]; if (!L.date || !o.num || !o.date) return; var u = outW / 525, s = L.date[2] * u, g = 0.08 * s, x = L.date[0] * u, k = s / 104;
     o.date.split('').reverse().forEach(function (ch) { var n = ch === '.' ? 10 : +ch; x -= NW[n] * s; ctx.drawImage(o.num, n * 80, 0, 80, 120, x, L.date[1] * u - 98 * k, 80 * k, 120 * k); x -= g; });
   }
-  function drawPerson(ctx, cut, o, id, outW, outH) { var R = pRect(cut, o, id, outW, outH), src = person(R.c, o.filter || 'plane'); rotAt(ctx, R.r, R.ang, function () { pDraw(ctx, o.d, R.c, src, R.r[0], R.r[1], R.r[2], R.r[3], outW); }, R.f); }
+  function drawPerson(ctx, cut, o, id, outW, outH) { var R = pRect(cut, o, id, outW, outH), src = person(R.c, o.filter || 'plane', TPL[o.d].mono); rotAt(ctx, R.r, R.ang, function () { pDraw(ctx, o.d, R.c, src, R.r[0], R.r[1], R.r[2], R.r[3], outW); }, R.f); }
 
   // ---- 12/18 足した文字（運営の決め：自由に打てる文字）----
   //   o.tx＝[{ id:'A'〜, s, font, hex }]・o.adj[id]＝動かした分（人と同じ形）。いつも一番手前に描く。大きさは画面の高さの割合なので、画面の絵（525x600）と書き出し（4200x4800）で同じ所に同じ大きさで入る
@@ -320,30 +344,33 @@
     var AJ = o.adj || {}, tMv = !isId(AJ.t) || !isId(AJ.b), BR = BAND[o.d];
     var around = function (r, a) { var cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2; ctx.translate(cx + a.dx * outW, cy + a.dy * outH); if (a.r) ctx.rotate(a.r); ctx.scale(a.s, a.s); ctx.translate(-cx, -cy); };
     var bandPx = [BR[0] * outW, BR[1] * outH, (BR[2] - BR[0]) * outW, (BR[3] - BR[1]) * outH];
-    var drawTitle = function (img) { var T = titleBox(o.d, o.img), tr = [T[0] * outW, T[1] * outH, (T[2] - T[0]) * outW, (T[3] - T[1]) * outH];
+    var drawTitle = function (img) { var T = titleBox(o.d, L.clip && o.front || o.img), tr = [T[0] * outW, T[1] * outH, (T[2] - T[0]) * outW, (T[3] - T[1]) * outH];
       ctx.save(); around(tr, AJ.t || { dx: 0, dy: 0, s: 1 }); ctx.beginPath(); ctx.rect(0, 0, outW, outH); ctx.rect(bandPx[0], bandPx[1], bandPx[2], bandPx[3]); ctx.clip('evenodd'); ctx.drawImage(img, 0, 0, outW, outH); ctx.restore(); };
     var drawBand = function (img) { ctx.save(); around(bandPx, AJ.b || { dx: 0, dy: 0, s: 1 }); ctx.beginPath(); ctx.rect(bandPx[0], bandPx[1], bandPx[2], bandPx[3]); ctx.clip(); ctx.drawImage(img, 0, 0, outW, outH); drawDate(ctx, o, outW); ctx.restore(); };
+    var panel = function () { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, outW, bandPx[1]); ctx.clip(); ctx.drawImage(o.img, 0, 0, outW, outH); ctx.restore(); }; // 広告の面（動かない）
     var tpl = function (img) { if (!tMv) ctx.drawImage(img, 0, 0, outW, outH); else { drawTitle(img); drawBand(img); } };
     // 12/15 運営「レイヤーをドラッグ&ドロップで調整したい」：並びを変えた時（adj.o＝上に重なる物から）は、その順に下から描く
     //   p＝人・t＝文字・b＝帯・g＝背景（B の赤い丸。テンプレートから白い字を抜いた物）。並びが初めのままなら今までの描き方
-    var ORD0 = { a: 'bpt', b: 'btpg', c: 'btp', d: 'btp', e: 'btp', h: 'bpt', i: 'bpt', j: 'bpt', k: 'btpg', l: 'bpt', m: 'bpt', o: 'bpt', q: 'bpt', r: 'bpt', s: 'bpt', t: 'btpg', u: 'bpt', v: 'bpt', w: 'bpt', x: 'bpt', y: 'bpt' };
+    var ORD0 = { A: 'btpg', B: 'btpg', C: 'btpg', D: 'btpg', E: 'bptg', F: 'btpg', a: 'bpt', b: 'btpg', c: 'btp', d: 'btp', e: 'btp', h: 'bpt', i: 'bpt', j: 'bpt', k: 'btpg', l: 'bpt', m: 'bpt', o: 'bpt', q: 'bpt', r: 'bpt', s: 'bpt', t: 'btpg', u: 'bpt', v: 'bpt', w: 'bpt', x: 'bpt', y: 'bpt' };
     if (AJ.o && ORD0[o.d] && AJ.o.replace(/\d/g, '') !== ORD0[o.d]) {
-      var bb2 = cut.bbox || (cut.bbox = bbox(cut.rgba)), src2 = person(cut, o.filter || 'plane'), P2 = place(cut, o, outW, outH), pR2 = (AJ.p && AJ.p.r) || 0, bgI = null;
-      if (L.front === 'white' && o.front) { bgI = document.createElement('canvas'); bgI.width = outW; bgI.height = outH; var bx = bgI.getContext('2d'); bx.drawImage(o.img, 0, 0, outW, outH); bx.globalCompositeOperation = 'destination-out'; bx.drawImage(o.front, 0, 0, outW, outH); }
+      var bb2 = cut.bbox || (cut.bbox = bbox(cut.rgba)), src2 = person(cut, o.filter || 'plane', L.mono), P2 = place(cut, o, outW, outH), pR2 = (AJ.p && AJ.p.r) || 0, bgI = null;
+      if (L.front === 'white' && o.front && !L.clip) { bgI = document.createElement('canvas'); bgI.width = outW; bgI.height = outH; var bx = bgI.getContext('2d'); bx.drawImage(o.img, 0, 0, outW, outH); bx.globalCompositeOperation = 'destination-out'; bx.drawImage(o.front, 0, 0, outW, outH); }
       AJ.o.split('').reverse().forEach(function (q) {
-        if (q === 'p') { if (shown(o, 'p')) rotAt(ctx, [P2.dx, P2.dy, P2.dw, P2.dh], pR2, function () { pDraw(ctx, o.d, cut, src2, P2.dx, P2.dy, P2.dw, P2.dh, outW); }, !!(AJ.p && AJ.p.f)); }
-        else if (/\d/.test(q)) { if (shown(o, q)) drawPerson(ctx, cut, o, q, outW, outH); }
+        if (L.clip && q === 'g') panel();
+        else if (q === 'p') clipIn(ctx, o.d, outW, function () { if (shown(o, 'p')) rotAt(ctx, [P2.dx, P2.dy, P2.dw, P2.dh], pR2, function () { pDraw(ctx, o.d, cut, src2, P2.dx, P2.dy, P2.dw, P2.dh, outW); }, !!(AJ.p && AJ.p.f)); shadeIn(ctx, o.d, outW); });
+        else if (/\d/.test(q)) clipIn(ctx, o.d, outW, function () { if (shown(o, q)) drawPerson(ctx, cut, o, q, outW, outH); });
         else if (q === 't') drawTitle(L.front === 'white' && o.front ? o.front : o.img);
         else if (q === 'b') drawBand(o.img);
         else if (q === 'g' && bgI) drawTitle(bgI);
       });
       return c;
     }
-    if (L.back) tpl(o.img);
-    var bb = cut.bbox || (cut.bbox = bbox(cut.rgba)), src = person(cut, o.filter || 'plane');
+    if (L.clip) { panel(); if (L.wb && o.front) drawTitle(o.front); } else if (L.back) tpl(o.img);
+    var bb = cut.bbox || (cut.bbox = bbox(cut.rgba)), src = person(cut, o.filter || 'plane', L.mono);
     var P = place(cut, o, outW, outH), scale = P.scale, dw = P.dw, dh = P.dh, dx = P.dx, dy = P.dy;
     var pR = (AJ.p && AJ.p.r) || 0, pF = !!(AJ.p && AJ.p.f), pRect = [dx, dy, dw, dh], PL = persons(o);
-    PL.forEach(function (id) { if (id === 'p') rotAt(ctx, pRect, pR, function () { pDraw(ctx, o.d, cut, src, dx, dy, dw, dh, outW); }, pF); else drawPerson(ctx, cut, o, id, outW, outH); });
+    clipIn(ctx, o.d, outW, function () { PL.forEach(function (id) { if (id === 'p') rotAt(ctx, pRect, pR, function () { pDraw(ctx, o.d, cut, src, dx, dy, dw, dh, outW); }, pF); else drawPerson(ctx, cut, o, id, outW, outH); }); shadeIn(ctx, o.d, outW); });
+    if (L.clip) { if (!L.wb && o.front) drawTitle(o.front); drawBand(o.img); return c; }
     var f = L.front;
     if (f === 'all') tpl(o.img);
     else if (f === 'white' && o.front) { tpl(o.front); if (L.bandFront) drawBand(o.img); } // 12/15 運営「下の帯の文字は帯ごと手前がいい」

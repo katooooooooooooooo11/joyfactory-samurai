@@ -11,7 +11,7 @@
   function tm(t){ if (TM) TM.textContent += '／' + t; }
   var IMG = {};  // 読んだテンプレートの絵（同じ物は1回だけ読む）
   function img(src){ return IMG[src] || (IMG[src] = new Promise(function(ok,ng){ var im=new Image(); im.onload=function(){ ok(im); }; im.onerror=function(){ ng(new Error('テンプレートを読めません：'+src)); }; im.src=src; })); }
-  async function tplImgs(full){ if(JFSam.TPL[S.d].none) return { img:null, front:null }; /* なし：テンプレートの絵は使わない */ var k=(JFSam.TPL[S.d].src||S.d)+'_'+S.c; /* F・G は c・d の字を借りる */ return { img: await img('tpl/'+(full?'full_':'pv3_')+k+'.png'), front: JFSam.TPL[S.d].front==='white' ? await img('tpl/'+(full?'fr_':'frpv3_')+S.d+(JFSam.TPL[S.d].frOne?'':'_'+S.c)+'.png') : null, num: JFSam.TPL[S.d].date ? await img('tpl/num.png') : null }; }
+  async function tplImgs(full){ if(JFSam.TPL[S.d].none) return { img:null, front:null }; /* なし：テンプレートの絵は使わない */ var k=(JFSam.TPL[S.d].src||S.d)+'_'+S.c; /* F・G は c・d の字を借りる */ return { img: await img('tpl/'+(full?'full_':'pv3_')+k+'.png'), front: JFSam.TPL[S.d].front==='white' ? await img('tpl/'+(full?'fr_':'frpv3_')+(JFSam.TPL[S.d].src||S.d)+(JFSam.TPL[S.d].frOne?'':'_'+S.c)+'.png') : null, num: JFSam.TPL[S.d].date ? await img('tpl/num.png') : null }; }
   function dayDot(){ var d=new Date(), z=function(n){ return (n<10?'0':'')+n; }; return d.getFullYear()+'.'+z(d.getMonth()+1)+'.'+z(d.getDate()); }
   function opt(t){ return { d:S.d, img:t.img, front:t.front, num:t.num||null, date:dayDot(), filter:S.filter, pos:S.pos, size:S.size, adj:S.adj, ex:S.ex, lay:order(), tx:S.tx }; }
   var $ = function(id){ return document.getElementById(id); };
@@ -153,7 +153,7 @@
       for(var k=0;k<mm.length;k++){ W.set(0.85,T('wCut')); try{ var rk=await waitJob(prep(mm[k]),W,0.85,0.85); addCut(cutOf(rk),mm[k],true); }catch(e){ tm('2枚目からを足せませんでした：'+(e&&e.message||e)); } }
       var tf=performance.now();
       W.set(0.85,T('wFin')); await frame();
-      setTpl(S.d); if(S.ex.length){ S.ex.forEach(function(e,i){ S.adj[e.id]=exAdj0(i); fitIn(e.id); }); }
+      setTpl(S.d); if(S.ex.length){ S.ex.forEach(function(e,i){ S.adj[e.id]=exAdj0(i); fitIn(e.id); }); if(JFSam.TPL[S.d].clip) adPlace(); }
       designs(); await thumbs(function(k,nn){ W.set(0.85+0.13*k/nn,T('wFin')); });
       await paint(); drBegin(name,file); W.set(1,T('wFin')); if(lost && lost.bad) lostShow(r.rgba, lost); else show(2); var finMs=Math.round(performance.now()-tf);
       window.__done = { faces:S.cut.faces, tm:{ dec:res.decMs, ai:res.aiMs, cut:r.info.tm, fin:finMs, all:Math.round(performance.now()-t0) }, ms:S.ms, cutMs:S.cutMs, w:img.width, h:img.height, gpu:r.info.gpu, gpuErr:r.info.gpuErr, ai:!!person, aiWhy:res.aiWhy, aiMs:res.aiMs, aiPx:r.info.aiPx, bladePx:r.info.bladePx, foldPx:r.info.foldPx, floorPx:r.info.floorPx, bgOff:r.info.bgOff, aiCut:r.info.ai, aiPer:person&&person.P?Math.round(1000*person.P.reduce(function(t,v){return t+(v>0.5?1:0);},0)/person.P.length)/10:0, aiPrepMs:window.JFAI?JFAI.state.ms:0, aiRemade:window.JFAI?JFAI.state.remade:0, pc:!!r.info.pc, memo:!!r.info.memo, ex:S.ex.length, lost:lost?{ score:lost.score, bad:lost.bad, ms:lost.ms }:null };
@@ -195,7 +195,22 @@
   //   足した人・文字：いつも画面の上の同じ所のまま。消しゴムの跡・隠した人・↶ の履歴はそのまま（↶ でデザインも元に戻る）
   //   題の字と帯はデザインの一部なので、新しいデザインの初めの所。重なりの順もデザインの初めの順（デザインごとに重なる物が違うため）
   //   キャンバスの縦横はどのデザインも同じ（4200x4800・画面 525x600）なので、点の位置をそのまま写す
+  // ポスターの人の並べ方：人数で大きさを決め、3人から後ろと前の2列。頭は字にかぶらない高さ・足は面の下まで（宙に浮かせない）
+  function adPlace(only){ var C=JFSam.TPL[S.d].clip, ids=['p'].concat(S.ex.map(function(e){ return e.id; })), n=ids.length, o=opt(S.tpv||{ img:null, front:null }); o.adj={};
+    if(n===1){ S.adj.p={ dx:0, dy:0, s:1, r:0 }; return; }
+    var s=[1,1,0.8,0.7,0.62,0.57,0.53,0.5,0.47,0.45,0.43][Math.min(n,10)], nb=n===2?0:Math.floor(n/2), fy=Math.min(0.26,0.06+0.03*n);
+    ids.forEach(function(id,k){ if(only && id!==only) return; var bk=k<nb, m=bk?nb:n-nb, j=bk?k:k-nb, sp=bk?0.5:0.6, off=m===1?0:-sp/2+sp*j/(m-1);
+      var b=JFSam.pRect(S.cut,o,id,525,600).r, h=b[3]*s, y=Math.max(JFSam.TPL[S.d].top, C[1]+C[3]*(bk?fy-0.11:fy)); y=Math.max(y, C[1]+C[3]-h);
+      S.adj[id]={ dx:(C[0]+C[2]*(0.5+off)-(b[0]+b[2]/2))/525, dy:(y+h/2-(b[1]+b[3]/2))/600, s:s, r:0 }; }); }
+  function adSwap(od,d){ var ids=['p'].concat(S.ex.map(function(e){ return e.id; })), cp=function(a){ return JSON.parse(JSON.stringify(a||{ dx:0, dy:0, s:1, r:0 })); }, ky=function(q){ return JFSam.TPL[q].clip?q:'no'; }, K=S.kp||(S.kp={}), z=K[ky(d)], now={};
+    ids.forEach(function(id){ now[id]=cp(S.adj[id]); }); K[ky(od)]={ cut:S.cut, a:now };
+    if(z && z.cut===S.cut && Object.keys(z.a).join()===Object.keys(now).join()){ ids.forEach(function(id){ S.adj[id]=cp(z.a[id]); }); return; }
+    if(JFSam.TPL[d].clip){ if(ids.length>1) S.ex.forEach(function(e){ S.adj[e.id]=S.adj[e.id]||exAdj0(0); }); adPlace(); return; }
+    S.adj.p={ dx:0, dy:0, s:1, r:0 }; S.ex.forEach(function(e,i){ S.adj[e.id]=exAdj0(i); fitIn(e.id); }); }
   function setTplKeep(d){ if(!S.cut || d===S.d){ setTpl(d); return; }
+    if(JFSam.TPL[d].clip||JFSam.TPL[S.d].clip){ var od=S.d; /* 12/28 広告は人をずっと大きく置く：広告とほかの間では、それぞれの置き方を別に覚えておく（行って戻っても、動かした場所はそのまま） */
+      histPush(); S.d=d; S.pos=JFSam.TPL[d].pos; S.size='big'; ['t','b'].forEach(function(q){ S.adj[q]={ dx:0, dy:0, s:1, r:0 }; }); delete S.adj.o; adSwap(od,d);
+      if(S.sel&&d==='n'&&(S.sel==='t'||S.sel==='b')) S.sel=null; $('itC').disabled=d==='n'; histBtns(); if($('barMain')) ui(); return; }
     var o=opt(S.tpv||{ img:null, front:null }), keep={};
     ['p'].concat(S.ex.map(function(e){ return e.id; })).forEach(function(id){ var a=S.adj[id]; if(id==='p' && JFSam.isId(a)) return; keep[id]={ r:JFSam.pRect(S.cut,o,id,525,600).r, a:a||{ dx:0, dy:0, s:1, r:0 } }; });
     histPush(); S.d=d; S.pos=JFSam.TPL[d].pos; S.size='big';
@@ -208,12 +223,12 @@
   function colOf(d){ return S.cs ? S.c : (JFSam.TPL[d].c0||'red'); }
   var SWG={ red:['linear-gradient(135deg,#FF7A6B,#FFB067 55%,#FFE07A)','cSun'], blue:['linear-gradient(135deg,#FF9CC8,#B9A2FF 50%,#7CC4FF)','cEve'], green:['linear-gradient(135deg,#F3AEB6,#F7DC9C 40%,#A8D8D2 70%,#C3B3E8)','cRain'] }, SWS={ red:['#E00010','cRed'], blue:['#0060E0','cBlue'], green:['#00A030','cGreen'] };
   // 雑誌・ストリート・レトロ・シンプル：3つのボタンは、そのデザインの色 1〜3（1＝初めの色）
-  var DSW={ l:['#D9CFC3','#B9C9D9','#C5D0BC'], m:['#B3232B','#22375F','#1F4D3F'], o:['#C9B8E8','#F3BCAE','#B5DCCB'], q:['#2B2740','#D8322A','#2349C8'], r:['#E8472B','#2F6BE8','#12936B'], s:['#D7F23C','#FF86B3','#6CCBFF'], t:['#EE8A3C','#3E93A0','#E27396'], u:['#8CC7C4','#F2B84B','#F4A58A'], v:['#E8743B','#B8446B','#4C8A62'], w:['#E9B8A6','#B7CBE3','#C2D3B4'], x:['#C7D6C4','#F0C2B8','#BCD0E6'], y:['#A9CBE8','#F3C3CF','#F0D78C'] }, CI={ red:0, blue:1, green:2 };
+  var DSW={ A:['#C9BBA8','#A9B6C4','#D3AFAA'], B:['#B4B4B2','#4A4A4C','#C4B6A2'], C:['#8A2F2D','#1E4A3C','#23345E'], D:['#A9B5BD','#C6B08F','#C79E98'], E:['#BB9068','#A5583B','#77795A'], F:['#2A2A2C','#24314F','#4B352A'], l:['#D9CFC3','#B9C9D9','#C5D0BC'], m:['#B3232B','#22375F','#1F4D3F'], o:['#C9B8E8','#F3BCAE','#B5DCCB'], q:['#2B2740','#D8322A','#2349C8'], r:['#E8472B','#2F6BE8','#12936B'], s:['#D7F23C','#FF86B3','#6CCBFF'], t:['#EE8A3C','#3E93A0','#E27396'], u:['#8CC7C4','#F2B84B','#F4A58A'], v:['#E8743B','#B8446B','#4C8A62'], w:['#E9B8A6','#B7CBE3','#C2D3B4'], x:['#C7D6C4','#F0C2B8','#BCD0E6'], y:['#A9CBE8','#F3C3CF','#F0D78C'] }, CI={ red:0, blue:1, green:2 };
   function swatch(){ var g=JFSam.TPL[S.d].grad, w=DSW[S.d]; [].forEach.call($('cc').children,function(b){ var n=CI[b.dataset.c], v=w ? [w[n],'cV'+(n+1)] : (g?SWG:SWS)[b.dataset.c], t=b.querySelector('[data-t]'); b.querySelector('.dot').style.background=v[0]; t.setAttribute('data-t',v[1]); t.textContent=T(v[1]); }); mark('cc','c'); }
   function autoC(){ S.c=colOf(S.d); swatch(); }
   function mark(box,key){ [].forEach.call($(box).children,function(k){ if(k.tagName!=='P') k.setAttribute('aria-pressed', k.dataset[key]===S[key]); }); }
   // 12/28 運営「ジャンルで分けて選びやすくわかりやすく見やすく」：上のボタンでジャンルを選ぶ。見本の絵には、このお客さまの写真を入れて出す
-  var GEN=[['gAll',''],['gSam','nabcdefg'],['gMag','lmo'],['gStr','qrs'],['gRet','tuv'],['gSim','wxy'],['gFam','hi'],['gDuo','j'],['gKid','k']], GN='gAll', THN=0;
+  var GEN=[['gAll',''],['gSam','nabcdefg'],['gAd','ABCDEF'],['gMag','lmo'],['gStr','qrs'],['gRet','tuv'],['gSim','wxy'],['gFam','hi'],['gDuo','j'],['gKid','k']], GN='gAll', THN=0;
   var DNAME={ h:'FAMILY A', i:'FAMILY B', j:'DUO', k:'TOKYO KID' };
   function designs(){
     var td=$('td'), gs=$('gens'); td.innerHTML=''; gs.innerHTML='';
@@ -239,7 +254,7 @@
     var bs=[].slice.call($('td').querySelectorAll('button'));
     for(var i=0;i<bs.length;i++){ var d=bs[i].dataset.d, L=JFSam.TPL[d], c=colOf(d), kk=(L.src||d)+'_'+c, o={ d:d, filter:S.filter, pos:L.pos||'center', size:'big', date:dayDot(), adj:{} };
       try{ if(d==='n') o.fitAll=true; /* 12/18 運営「なしの絵で人がはみ出している」：人の全体が入る大きさ */
-        else { var q=await Promise.all([img('tpl/th_'+kk+'.png'), L.front==='white' ? img('tpl/frth_'+d+(L.frOne?'':'_'+c)+'.png') : null, L.date ? img('tpl/num.png') : null]); o.img=q[0]; o.front=q[1]; o.num=q[2]; }
+        else { var q=await Promise.all([img('tpl/th_'+kk+'.png'), L.front==='white' ? img('tpl/frth_'+(L.src||d)+(L.frOne?'':'_'+c)+'.png') : null, L.date ? img('tpl/num.png') : null]); o.img=q[0]; o.front=q[1]; o.num=q[2]; }
         if(my!==THN) return; var x=bs[i].firstChild.getContext('2d'); x.clearRect(0,0,288,330); x.drawImage(JFSam.compose(mn,o,288,330),0,0); }catch(e){}
       if(i%3===2){ await frame(); if(my!==THN) return; } } }
   var painting=0;
@@ -333,7 +348,7 @@
   //   動かせる範囲：物の真ん中が画面の外へ出ない（＝物の半分より外へは出ない）。大きさは 0.5〜2倍
   //   回すのは、0度の近くで吸いつく（SNAP 度以内なら 0度）（±3度。12/14 運営の決め）
   var SNAP=3, NSTEP=0.01; // NSTEP：微調整の矢印1回で動く量＝写真の幅の 1%（上下も同じ長さ。12/14 運営の決め）
-  var LYR={ n:'p', a:'bpt', b:'btpg', c:'btp', d:'btp', e:'btp', f:'bpt', g:'bpt', h:'bpt', i:'bpt', j:'bpt', k:'btpg', l:'bpt', m:'bpt', o:'bpt', q:'bpt', r:'bpt', s:'bpt', t:'btpg', u:'bpt', v:'bpt', w:'bpt', x:'bpt', y:'bpt' }; // レイヤーの並び（上に重なる物から）
+  var LYR={ n:'p', A:'btpg', B:'btpg', C:'btpg', D:'btpg', E:'bptg', F:'btpg', a:'bpt', b:'btpg', c:'btp', d:'btp', e:'btp', f:'bpt', g:'bpt', h:'bpt', i:'bpt', j:'bpt', k:'btpg', l:'bpt', m:'bpt', o:'bpt', q:'bpt', r:'bpt', s:'bpt', t:'btpg', u:'bpt', v:'bpt', w:'bpt', x:'bpt', y:'bpt' }; // レイヤーの並び（上に重なる物から）
   var NAME={ p:'人', t:'文字', b:'帯', g:'背景' };   // 12/18 画面の言葉は T('lyPerson') ほか（これは記録の名前だけ）
   var ICON={ p:'<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>',
     t:'<svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>',
@@ -534,7 +549,7 @@
   function shownPersons(){ return order().split('').filter(function(q){ return isPerson(q) && !hidOf(q); }); } // 上に重なっている物から
   function selOk(q){ return q==='t'||q==='b' || isText(q) || (isPerson(q) && !hidOf(q)); }
   function photoNo(q){ return q==='p' ? 1 : +q+1; }
-  function exAdj0(i){ return { dx:(i%2? 0.22 : -0.22), dy:0, s:0.9, r:0 }; } // 足した人の初めの置き方：主の人と重なりすぎないよう左右へ少しずらす
+  function exAdj0(i){ return { dx:[-0.22,0.22,-0.36,0.36,-0.11,0.11,-0.29,0.29,0][i%9], dy:i>3?0.05:0, s:i<2?0.9:i<4?0.8:0.7, r:0 }; } // 足した人の初めの置き方：主の人と重なりすぎないよう左右へ少しずらす
   var EYE='<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     EYEX='<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M4 20L20 4"/></svg>';
   function esc(t){ return String(t).replace(/[&<>"']/g,function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
@@ -565,9 +580,9 @@
     if(!isPerson(q) || shownPersons().length<2) return; histPush();
     if(q==='p'){ S.adj.h=S.adj.h||{}; S.adj.h.p=2; } else { S.ex=S.ex.filter(function(e){ return e.id!==q; }); delete S.adj[q]; if(S.adj.h) delete S.adj.h[q]; }
     S.sel=null; histBtns(); ui(); paint(); };
-  // 12/16 台帳11番：［写真を足す］同じ組の写真から選ぶ（1組の写真は5枚まで＝up.js の MAX と同じ）。組の写真が無い時（この端末で撮った時）は写真を選ぶ
+  // 12/16 台帳11番：［写真を足す］同じ組の写真から選ぶ。組の写真が無い時（この端末で撮った時）は写真を選ぶ
   //   12/18 運営「［写真を足す］が分かりにくい」：入口はレイヤーの板の一番下から、左の道具の帯の［写真を足す］へ。選ぶ窓は複数を選べる
-  var EXMAX=5, ADDING=false;
+  var EXMAX=10, ADDING=false;   /* 12/28 運営「5枚までの上限上げたい」：1つのデザインに10枚まで（人の番号が1文字＝9人＋主の人）。上げる方は up.js の MAX＝20 */
   function usedNames(){ return [CARD].concat(S.ex.map(function(e){ return e.name; })).filter(Boolean); }
   // 足せなかった時の知らせは、レイヤーの板の下に（①の知らせの欄は②では見えないため）
   function addErr(m){ if(SH!=='L') sheet('L'); var e=$('addErr'); if(e){ e.textContent=m; e.hidden=!m; } }
@@ -580,13 +595,13 @@
   $('itAddP').onclick=addOpen;
   $('fAdd').onchange=function(e){ var f=e.target.files[0]; e.target.value=''; if(f) addPhoto(f,''); };
   // 足した人の初めの置き方：画面からはみ出さない大きさと位置に（12/18 運営「はみ出し」）
-  function fitIn(id){ var a=S.adj[id]; if(!a) return; var o=opt(S.tpv||{ img:null, front:null });
+  function fitIn(id){ var a=S.adj[id]; if(!a) return; if(JFSam.TPL[S.d].clip) return; /* 広告：足は面の下で切るので、全身を入れる直しはしない */ var o=opt(S.tpv||{ img:null, front:null });
     for(var k=0;k<2;k++){ var r=JFSam.pRect(S.cut,o,id,525,600).r, f=Math.min(1,0.98*525/r[2],0.98*600/r[3]); if(f<0.999){ a.s*=f; continue; }
       var dx=0, dy=0; if(r[0]<0) dx=-r[0]; else if(r[0]+r[2]>525) dx=525-(r[0]+r[2]); if(r[1]<0) dy=-r[1]; else if(r[1]+r[3]>600) dy=600-(r[1]+r[3]);
       a.dx+=dx/525; a.dy+=dy/600; break; } }
   // 切り抜いた人を1人足す（quiet＝開く時にまとめて足す：選ばない・描かない）
   function addCut(cut,name,quiet){ var id=''; for(var k=1;k<=9;k++) if(!exGet(String(k))){ id=String(k); break; } if(!id) return null;
-    if(!quiet) histPush(); S.ex.push({ id:id, cut:cut, name:name }); S.adj[id]=exAdj0(S.ex.length-1); if(!quiet){ fitIn(id); clampAdj(id,S.adj[id]); } return id; }
+    if(!quiet) histPush(); S.ex.push({ id:id, cut:cut, name:name }); S.adj[id]=exAdj0(S.ex.length-1); if(!quiet){ if(JFSam.TPL[S.d].clip) adPlace(S.ex.length>1?id:null); /* ポスター：2人目の時は主の人も並べ直す */ fitIn(id); clampAdj(id,S.adj[id]); } return id; }
   async function addPhoto(file,name){ if(ADDING) return; ADDING=true; var W=waiter();
     try{ var res=await waitJob(name?prep(name):cutJob({ file:file }),W,0.02,0.95); var id=addCut(cutOf(res),name); if(!name && exGet(id)) exGet(id).file=file;
       histBtns(); sheet(null); selSet(id); await paint(); W.set(1,T('wDone')); }
@@ -813,9 +828,9 @@
     catch(e){ $('err').textContent=e.message; $('err').hidden=false; if(!K.isIn()) kShow(); }
     kOpen=false; numShow(); }
   // 12/15 運営「1つのバーコードで複数写真を上げたい」：その番号の写真が2枚以上なら並べる。終えたら残りをまた出す
-  //   12/18 運営「複数枚の写真を選べない」：チェックで選ぶ（5枚まで・初めは印なし＝12/28）→ 選んだ全部を人のレイヤーに（1枚目が主の人）
-  var PICKNUM='', PK=null;
-  async function kGroup(all){ all.forEach(function(g){ if(!g.used) prep(g.name); });   // 12/18 組が分かった時点で、後ろで切り抜きを始めておく（開いた時は出すだけ）
+  //   12/18 運営「複数枚の写真を選べない」：チェックで選ぶ（EXMAX 枚まで・初めは印なし＝12/28）→ 選んだ全部を人のレイヤーに（1枚目が主の人）
+  var PICKNUM='', PK=null, PREAD=5;   /* 12/28 先に切り抜いておくのは5枚まで（20枚を一度に用意すると重い）。残りは選んだ時に */
+  async function kGroup(all){ all.filter(function(g){ return !g.used; }).slice(0,PREAD).forEach(function(g){ prep(g.name); });   // 12/18 組が分かった時点で、後ろで切り抜きを始めておく（開いた時は出すだけ）
     var dr=await drOf(all); if(all.length===1 && !dr.length) await kOpenMany([all[0].name]); else kPickShow(all,false,false,dr); }
   async function kOpenMany(names){ CARD=names[0]; await run(null, names[0], names.slice(1)); }
   async function kOpenOne(name){ await kOpenMany([name]); }
@@ -828,10 +843,10 @@
     $('kPickT').hidden=!!(dr&&dr.length); $('kPickT').textContent=add ? T('pickAdd',{ m:max }) : after ? T('pickAfter',{ n:all.length }) : T('pickT',{ n:all.length, m:max });
     $('kPickE').hidden=true;
     var G=$('kPickG'); G.innerHTML=''; $('kPick').hidden=false;
-    all.forEach(function(g,i){ if(!g.used) prep(g.name); var b=document.createElement('button'); b.type='button'; b.dataset.n=g.name; b.setAttribute('aria-label',T('nth',{ n:i+1 })+(g.used?'・'+T('usedTag'):'')); b.innerHTML='<b>'+(i+1)+'</b><i></i>'; if(g.used){ var em=document.createElement('em'); em.textContent=T('usedTag'); b.appendChild(em); }   /* 作成ずみは開く時に用意する（先に切らない＝重くしない） */ G.appendChild(b);
+    var np=0; all.forEach(function(g,i){ if(!g.used && np++<PREAD) prep(g.name); var b=document.createElement('button'); b.type='button'; b.dataset.n=g.name; b.setAttribute('aria-label',T('nth',{ n:i+1 })+(g.used?'・'+T('usedTag'):'')); b.innerHTML='<b>'+(i+1)+'</b><i></i>'; if(g.used){ var em=document.createElement('em'); em.textContent=T('usedTag'); b.appendChild(em); }   /* 作成ずみは開く時に用意する（先に切らない＝重くしない） */ G.appendChild(b);
       K.get(g.name).then(function(bl){ var im=new Image(); im.alt=''; im.src=URL.createObjectURL(bl); b.insertBefore(im,b.firstChild); },function(){});
       b.onclick=function(){ var k=PK.sel.indexOf(g.name); $('kPickE').hidden=true;
-        if(k>=0) PK.sel.splice(k,1); else if(PK.sel.length>=PK.max){ $('kPickE').textContent=T('pickMax',{ m:PK.max }); $('kPickE').hidden=false; } else PK.sel.push(g.name);
+        if(k>=0) PK.sel.splice(k,1); else if(PK.sel.length>=PK.max){ $('kPickE').textContent=T('pickMax',{ m:PK.max }); $('kPickE').hidden=false; } else { PK.sel.push(g.name); prep(g.name); }
         kPickDraw(); }; });
     kPickDraw(); }
   $('kPickGo').onclick=async function(){ if(!PK || !PK.sel.length || kOpen) return;

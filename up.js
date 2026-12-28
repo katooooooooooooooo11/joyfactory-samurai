@@ -4,7 +4,7 @@
 (function(){
   'use strict';
   var $=function(id){ return document.getElementById(id); }, K=window.JFKumo;
-  var NUMS=[], OLD=[], busy=false, asking=null, LONG=2400, MAX=5; // 12/15 運営「そうしよう」：1組5枚まで
+  var NUMS=[], OLD=[], busy=false, asking=null, LONG=2400, MAX=20; // 12/28 運営「5枚までの上限上げたい」：1組20枚まで【仮置き】（12/15 は5枚）
 
   function view(v){ if(v==='pick') aiStart(); ['out','pick','done','lost'].forEach(function(id){ $(id).hidden = id!==v; }); }
   function err(t){ $('err').textContent=t||''; $('err').hidden=!t; }

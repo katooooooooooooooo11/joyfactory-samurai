@@ -163,6 +163,7 @@ body.tab .numv{display:flex;align-items:center;justify-content:center;height:76p
 .err{color:#C62828;font-size:14px;margin:10px 0}
 .kpk{position:fixed;inset:0;z-index:9;background:rgba(18,24,32,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .kpkb{background:#fff;border-radius:16px;padding:18px;width:min(720px,100%);max-height:90vh;overflow:auto}
+/* 12/28 20枚でも、決めるボタンはいつも窓の下に見える */.kpkf{position:sticky;bottom:-18px;margin:0 -18px -18px;padding:12px 18px 18px;background:#fff;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px}.kpkf .err{flex:1 0 100%;margin:0}.kpkf .big{flex:1 1 0;min-width:0;width:auto;margin:0}.kpkf #kPickGo{flex-grow:2;margin:0}.kpkf #kPickX{margin:0}#kPick:has(#kDr:not([hidden])) .kpkf{bottom:-14px;margin-bottom:-14px;padding-bottom:14px}
 .kpkt{margin:0 0 14px;font-size:18px;font-weight:700;line-height:1.5}
 .kpkg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:14px}
 .kpkg button{position:relative;padding:0;border:3px solid var(--line);border-radius:12px;background:var(--sf2);aspect-ratio:3/4;overflow:hidden;cursor:pointer}
@@ -380,10 +381,10 @@ body.tab #barSel,body.tab #barBrush{min-width:0}
   <p class="kpkt" id="kNewT" data-t="freshT" hidden>写真から新しく作る</p>
   <p class="kpkt" id="kPickT"></p>
   <div class="kpkg" id="kPickG"></div>
-  <p class="err" id="kPickE" hidden></p>
+  <div class="kpkf"><p class="err" id="kPickE" hidden></p>
   <!-- 12/18 運営「複数枚の写真を選べない」：チェックで選んで、選んだ全部を人のレイヤーに -->
   <button class="big" id="kPickGo" disabled></button>
-  <button class="big sec" id="kPickX" data-t="finish">終える</button>
+  <button class="big sec" id="kPickX" data-t="finish">終える</button></div>
 </div></div>
 <!-- 12/18 台帳13番：工房の QR を読んだ後、開く前に1回だけ聞く（開く先の頭を見せる） -->
 <div class="kpk" id="kGo" hidden role="dialog" aria-modal="true" aria-labelledby="kGoT"><div class="kpkb kgo">
