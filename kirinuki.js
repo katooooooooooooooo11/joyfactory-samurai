@@ -273,7 +273,7 @@
     } };
   }
 
-  var DEF = { gpu: 1, K: 3, lo: 0.30, hi: 0.70, perp0: 0.30, perp1: 0.60, dark0: 0.22, dark1: 0.50, keepFrac: 0.004, nearPx: 20, nearG: 0.12, sure: 0.85, cell: 24, rLo0: 0.55, rLo1: 0.85, rHi0: 1.35, rHi1: 1.7, hiCb0: 0.8, hiCb1: 0.95, seam: 1, seamMax: 0.01, seamAspect: 2.2, seamThick: 0.012, weakMin: 0.35, lineOn: 1, lineK0: 6, lineK1: 10, line0: 0.72, line1: 0.86, sL: 1, lnK0: 3, lnK1: 5, lnC: 0.85, lnLen: 0.06, lnThick: 5, lnAng: 60, lnLen2: 0.025, lnAng2: 35, sF: 0, sR: 0, sC: 1, foldR: 5, foldCb0: 0.15, foldCb1: 0.5, foldDark0: 0.8, foldDark1: 0.92, runH: 9, runV: 6, spurR: 2, spurMax: 0, spurTouch: 0.8, fringe: 4, farFrac: 0.06, bladeLen: 0.04, gfR: 2, gfEps: 0.0008, castMax: 24, fgR: 4, fg0: 0.3, fg1: 0.75, solid: 4, spill0: 0.04, spill1: 0.30, gray0: 0.55, gray1: 0.95, aiTh: 0.5, aiR: 12, aiGreen: 40, agOn: 1, agNear: 8, agCb: 0.8, agDist: 35, agDeep: 30, agDeepP: 0.9, agMin: 0.002, agSmallD: 40, agKeep: 1, kpOn: 1, kpP: 0.3, kpD: 60, kpG: 25, fgR0: 1, fgGR: 8, flAB: 20, palOn: 1, palDE: 25, palP: 0.2, palK: 16, zOn: 1, zP: 0.05, zH: 0.2, aiSkinK: 0.15, aiRSkin: 3, aiCol: 1, aiColR: 30, aiColR2: 90, aiCleanG: 4, aiSkinDeep: 0.7, aiSkinCls: 0.3, aiCastG: 3, faceAll: 1, faSm: 4, faS0: 0.35, faS1: 0.6, faCast: 6, faCastW: 12, faRG: 0.87, faEyeR: 15, faEye0: 0.6, faEye1: 0.8, faEyeD: 7, faFace: 12, faJaw: 40, faJaw0: 0.02, faJaw1: 0.15, faJawN: 25, faJawD0: 0.01, faJawD1: 0.03, aiWarm: 2, bgOn: 1, bgP: 0.15, bgFar: 40, bgW: 8, bgFloorG: 25, bgFloorR: 15, bgBright: 150, bgP2: 0.3, bgNear: 3, bgTopG: 30, bgLowY: 0.7, bgLowG: 50, rimY: 0.5, rimP: 0.5, rimBand: 6, jgOn: 1, jgR: 3, bdOn: 1, bdTh: 0.12, bdMin: 80, bdEd: 0.4, bdEdB: 0.7, bdSt: 0.024, bdCon: 0.17, bdTipCos: 0.9, bdEdgeVy: 0.5, bdFill: 0.8, fdOn: 1, fdMin: 50, fdY: 0.4, fdSt: 0.03, fdCon: 0.06, fdDark: 0.85, fbOn: 1, sbOn: 1, sbT: 0.10, sbT2: 0.05, sbThick: 6, sbMin: 100, sbFill: 0.85, sbTurn: 25, sbAfter: 0.15, sbSharp: 4, sbAI: 1, sbAIMin: 300, sbFit: 1, sfOn: 1, sfP: 0.1, sfY: 0.5, sfMin: 200, sfGreen: 0.2, sfThick: 6.5, sfGreenQ: 0.8, fbGrayOn: 0, fbY: 0.7, fbFar: 12, fbP: 0.1, fbBright: 100, fbGray: 40, fbFloat: 0.05, fbP3: 0.5, fbDarkQ: 0.1, fbGreen: 35, fbGreenTol: 5, ftOn: 1, ftH: 0.3, ftG: 10, ftL1: 1.08, ftC: 0.07, ftCd: 0.08, ftP0: 0.35, ftP1: 0.6, ftPeel: 10, ftR: 30, ftL0: 0.42, ftCp: 0.06, ftLo: 0.6, ftMinCol: 0.03, ftTouch: 0.3, ftGR: 0.55, ezOn: 1, ezR: 5, ezD: 45, ezBg: 15, ez0: 0.15, ez1: 0.85, ezDot: 40, ezIt: 3, ezSm: 1 };
+  var DEF = { gpu: 1, K: 3, lo: 0.30, hi: 0.70, perp0: 0.30, perp1: 0.60, dark0: 0.22, dark1: 0.50, keepFrac: 0.004, nearPx: 20, nearG: 0.12, sure: 0.85, cell: 24, rLo0: 0.55, rLo1: 0.85, rHi0: 1.35, rHi1: 1.7, hiCb0: 0.8, hiCb1: 0.95, seam: 1, seamMax: 0.01, seamAspect: 2.2, seamThick: 0.012, weakMin: 0.35, lineOn: 1, lineK0: 6, lineK1: 10, line0: 0.72, line1: 0.86, sL: 1, lnK0: 3, lnK1: 5, lnC: 0.85, lnLen: 0.06, lnThick: 5, lnAng: 60, lnLen2: 0.025, lnAng2: 35, sF: 0, sR: 0, sC: 1, foldR: 5, foldCb0: 0.15, foldCb1: 0.5, foldDark0: 0.8, foldDark1: 0.92, runH: 9, runV: 6, spurR: 2, spurMax: 0, spurTouch: 0.8, fringe: 4, farFrac: 0.06, bladeLen: 0.04, gfR: 2, gfEps: 0.0008, castMax: 24, fgR: 4, fg0: 0.3, fg1: 0.75, solid: 4, spill0: 0.04, spill1: 0.30, gray0: 0.55, gray1: 0.95, aiTh: 0.5, aiR: 12, aiGreen: 40, agOn: 1, agNear: 8, agCb: 0.8, agDist: 35, agDeep: 30, agDeepP: 0.9, agMin: 0.002, agSmallD: 40, agKeep: 1, kpOn: 1, kpP: 0.3, kpD: 60, kpG: 25, fgR0: 1, fgGR: 8, flAB: 20, palOn: 1, palDE: 25, palP: 0.2, palK: 16, zOn: 1, zP: 0.05, zH: 0.2, aiSkinK: 0.15, aiRSkin: 3, aiCol: 1, aiColR: 30, aiColR2: 90, aiCleanG: 4, aiSkinDeep: 0.7, aiSkinCls: 0.3, aiCastG: 3, faceAll: 1, faSm: 4, faS0: 0.35, faS1: 0.6, faCast: 6, faCastW: 12, faRG: 0.87, faEyeR: 15, faEye0: 0.6, faEye1: 0.8, faEyeD: 7, faFace: 12, faJaw: 40, faJaw0: 0.02, faJaw1: 0.15, faJawN: 25, faJawD0: 0.01, faJawD1: 0.03, aiWarm: 2, bgOn: 1, fwOn: 1, fwGR: 25, fwMax: 14, fwSize: 0.015, fwSd: 10, fwAB: 10, bgP: 0.15, bgFar: 40, bgW: 8, bgFloorG: 25, bgFloorR: 15, bgBright: 150, bgP2: 0.3, bgNear: 3, bgTopG: 30, bgLowY: 0.7, bgLowG: 50, rimY: 0.5, rimP: 0.5, rimBand: 6, jgOn: 1, jgR: 3, bdOn: 1, bdTh: 0.12, bdMin: 80, bdEd: 0.4, bdEdB: 0.7, bdSt: 0.024, bdCon: 0.17, bdTipCos: 0.9, bdEdgeVy: 0.5, bdFill: 0.8, fdOn: 1, fdMin: 50, fdY: 0.4, fdSt: 0.03, fdCon: 0.06, fdDark: 0.85, fbOn: 1, sbOn: 1, sbT: 0.10, sbT2: 0.05, sbThick: 6, sbMin: 100, sbFill: 0.85, sbTurn: 25, sbAfter: 0.15, sbSharp: 4, sbAI: 1, sbAIMin: 300, sbFit: 1, sfOn: 1, sfP: 0.1, sfY: 0.5, sfMin: 200, sfGreen: 0.2, sfThick: 6.5, sfGreenQ: 0.8, fbGrayOn: 0, fbY: 0.7, fbFar: 12, fbP: 0.1, fbBright: 100, fbGray: 40, fbFloat: 0.05, fbP3: 0.5, fbDarkQ: 0.1, fbGreen: 35, fbGreenTol: 5, ftOn: 1, ftH: 0.3, ftG: 10, ftL1: 1.08, ftC: 0.07, ftCd: 0.08, ftP0: 0.35, ftP1: 0.6, ftPeel: 10, ftR: 30, ftL0: 0.42, ftCp: 0.06, ftLo: 0.6, ftMinCol: 0.03, ftTouch: 0.3, ftGR: 0.55, ezOn: 1, ezR: 5, ezD: 45, ezBg: 15, ez0: 0.15, ez1: 0.85, ezDot: 40, ezIt: 3, ezSm: 1 };
 
   // 切り抜きの本体。段の区切りと、重い行の回り（32 行ごと）で yield ['段の名前', その段の中の進み 0〜1] を返す。
   // cut（すぐ最後まで回す）と cutAsync（区切りで画面に返し、進み具合を知らせる）が同じ本体を使うので、結果は同じ
@@ -565,7 +565,8 @@
     // 5d) AI で背景が残った所を外す（床の黄緑・明るすぎて白っぽい壁の角）。
     //     外すのは「AI が人でないとはっきり言う所（P が bgP より小さい）」で「人から bgFar 画素より遠い」所のうち、幅が広い所だけ
     //     （幅 2×bgW 画素の四角が入る所。細い刀は残す）
-    var bgOff = 0;
+    var bgOff = 0, FW = [], tf = [0, 0, 0]; // FW＝この写真で見つけた黄土色の床の色み（Lab の a・b）
+    var isFW = function (i) { if (!FW.length) return false; labOf(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], tf); for (var f = 0; f < FW.length; f += 2) { var a1 = tf[1] - FW[f], b1 = tf[2] - FW[f + 1]; if (a1 * a1 + b1 * b1 < o.fwAB * o.fwAB) return true; } return false; };
     if (o.person && o.person.P && o.person.P.length === n && o.bgOn) {
       var PQ = o.person.P, dP = new Float32Array(n);
       for (i = 0; i < n; i++) dP[i] = PQ[i] > o.aiTh ? 0 : 1e6;
@@ -582,6 +583,14 @@
       for (i = 0; i < n; i++) { var l8 = LB.lab[i]; if (!l8) continue; sR8[l8] += d[i * 4]; sG8[l8] += d[i * 4 + 1]; sB8[l8] += d[i * 4 + 2]; if (i < w) top8[l8] = 1; }
       for (var q8 = 1; q8 < nb; q8++) { var c8 = LB.sizes[q8] || 1, mr = sR8[q8] / c8, mg = sG8[q8] / c8, mb = sB8[q8] / c8;
         ok8[q8] = (mg - mb > o.bgFloorG && mr - mb > o.bgFloorR && (!o.fgR0 || mg - mr >= o.fgGR)) || (top8[q8] && (Math.min(mr, mg, mb) > o.bgBright || mg - Math.max(mr, mb) > o.bgTopG)) ? 1 : 0; }
+      // 黄土色に寄った床（12/29 江崎さんの写真：床が R>G で写り、からし色の服の守り〔G−R が fgGR 以上〕に当たって、写真の下 3分の1が床のまま残った）。
+      // 色だけでは服と分けられないので、形で見る：写真の下の端と左右どちらかの端に届く・広い（fwSize 以上）・色みがそろっている（G−R のばらつき fwSd 以下）塊だけ床とみなす
+      if (o.fwOn) { var bt8 = new Uint8Array(nb), sd8 = new Uint8Array(nb), s2 = new Float64Array(nb), lb9;
+        for (x = 0; x < w; x++) bt8[LB.lab[(h - 1) * w + x]] = 1; for (y = Math.floor(h * 0.5); y < h; y++) { sd8[LB.lab[y * w]] = 1; sd8[LB.lab[y * w + w - 1]] = 1; }
+        for (i = 0; i < n; i++) if ((lb9 = LB.lab[i])) { var gr9 = d[i * 4 + 1] - d[i * 4]; s2[lb9] += gr9 * gr9; }
+        for (q8 = 1; q8 < nb; q8++) { var c9 = LB.sizes[q8] || 1, m1 = sR8[q8] / c9, m2 = sG8[q8] / c9, m3 = sB8[q8] / c9, df = m2 - m1;
+          if (!bt8[q8] || !sd8[q8] || c9 < o.fwSize * n || m2 - m3 <= o.bgFloorG || m1 - m3 <= o.bgFloorR || df < -o.fwGR || df > o.fwMax || Math.sqrt(Math.max(0, s2[q8] / c9 - df * df)) > o.fwSd) continue;
+          ok8[q8] = 1; var tw = [0, 0, 0]; labOf(Math.round(m1), Math.round(m2), Math.round(m3), tw); FW.push(tw[1], tw[2]); } }
       for (i = 0; i < n; i++) if (rm[i] && ok8[LB.lab[i]]) { alpha[i] = 0; bgOff++; if (aiM) aiM[i] = 0; }
       // 画素ごとに外す下の 2 つは、背景の色の一覧から十分に離れた色（からし色のズボン・蛍光の黄色い服）は外さない。
       // ただし、上で床と決めた塊の色みに近い所（Lab の a・b の差が flAB より小さい。明るさは見ない＝床の影も床）は床として外す
@@ -596,12 +605,12 @@
       for (y = y0r; y < h; y++) for (x = 0; x < w; x++) { i = y * w + x; var e1 = dBk[i]; if (x > 0 && dBk[i - 1] + 1 < e1) e1 = dBk[i - 1] + 1; if (y > y0r && dBk[i - w] + 1 < e1) e1 = dBk[i - w] + 1; dBk[i] = e1; }
       for (y = h - 1; y >= y0r; y--) for (x = w - 1; x >= 0; x--) { i = y * w + x; var e2 = dBk[i]; if (x < w - 1 && dBk[i + 1] + 1 < e2) e2 = dBk[i + 1] + 1; if (y < h - 1 && dBk[i + w] + 1 < e2) e2 = dBk[i + w] + 1; dBk[i] = e2; }
       for (i = Math.floor(o.rimY * h) * w; i < n; i++) { if (alpha[i] <= 0.02 || PQ[i] >= o.rimP || dBk[i] > o.rimBand * kS) continue;
-        var r6 = d[i * 4], g6 = d[i * 4 + 1], b6 = d[i * 4 + 2]; if (g6 - r6 >= (o.fgR0 ? o.fgGR : 0) && g6 - b6 > o.bgFloorG && r6 - b6 > o.bgFloorR && !keepFg(i)) { alpha[i] = 0; bgOff++; if (aiM) aiM[i] = 0; } }
+        var r6 = d[i * 4], g6 = d[i * 4 + 1], b6 = d[i * 4 + 2]; if ((g6 - r6 >= (o.fgR0 ? o.fgGR : 0) || isFW(i)) && g6 - b6 > o.bgFloorG && r6 - b6 > o.bgFloorR && !keepFg(i)) { alpha[i] = 0; bgOff++; if (aiM) aiM[i] = 0; } }
       // 写真の下の方（bgLowY より下）で、AI が人でないと言い、人のすぐそばより外の、はっきり緑の所（緑が赤・青より bgLowG 以上大きい）も外す（足もとの床の塊）
       for (i = Math.floor(o.bgLowY * h) * w; i < n; i++) { if (alpha[i] <= 0.02 || PQ[i] >= o.bgP2 || dP[i] <= o.bgNear * kS) continue;
         var r7 = d[i * 4], g7 = d[i * 4 + 1], b7 = d[i * 4 + 2]; if (g7 - Math.max(r7, b7) > o.bgLowG) { alpha[i] = 0; bgOff++; if (aiM) aiM[i] = 0; } }
       if (bgOff) for (i = 0; i < n; i++) { if (alpha[i] <= 0.02 || PQ[i] >= o.bgP2 || dP[i] <= o.bgNear * kS) continue;
-        var r9 = d[i * 4], g9 = d[i * 4 + 1], b9 = d[i * 4 + 2]; if (g9 - b9 > o.bgFloorG && r9 - b9 > o.bgFloorR && (!o.fgR0 || g9 - r9 >= o.fgGR) && !keepFg(i)) { alpha[i] = 0; bgOff++; if (aiM) aiM[i] = 0; } }
+        var r9 = d[i * 4], g9 = d[i * 4 + 1], b9 = d[i * 4 + 2]; if (g9 - b9 > o.bgFloorG && r9 - b9 > o.bgFloorR && (!o.fgR0 || g9 - r9 >= o.fgGR || isFW(i)) && !keepFg(i)) { alpha[i] = 0; bgOff++; if (aiM) aiM[i] = 0; } }
     }
     yield ['so', 1, 'bd'];
     // 5e) 欠けた刃を人（手）からたどって戻す。刃は緑を映して暗い緑に見えるが、背景より「R が G に対して大きい」（灰色の金属）。
@@ -986,7 +995,7 @@
       var rr = Math.max(4, Math.round(o.ftR * kS)), mW = boxMean(tW, w, hh, rr), mR = boxMean(tR, w, hh, rr), mG = boxMean(tG, w, hh, rr), mB = boxMean(tB, w, hh, rr);
       for (y = y0; y < h; y++) for (x = 0; x < w; x++) { i = y * w + x; if (alpha[i] <= 0.02) continue;
         if (!FC[x] && cb[x] >= h - Math.max(3, Math.round(3 * kS))) continue; // 写真の下の端で切れた服の列は見ない
-        var R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; if (G - R < o.ftG) continue;
+        var R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; if (G - R < o.ftG && !isFW(i)) continue;
         var jm = i - y0b * w, pc = mW[jm] > 0.02 ? [mR[jm] / mW[jm], mG[jm] / mW[jm], mB[jm] / mW[jm]] : plateAt(plate, x, y), s = R + G + B + 1, ps = pc[0] + pc[1] + pc[2] + 1, L = s / ps; if (L > o.ftL1 || L < o.ftL0) continue;
         if ((G - R) / (G + 1) < o.ftGR * (pc[1] - pc[0]) / (pc[1] + 1)) continue; // 床の影は暗くても緑の強さの割合が床と同じくらい。緑を映した茶色の服（04・07 の膝）は割合が低い
         var dr = R / s - pc[0] / ps, dg = G / s - pc[1] / ps, db = B / s - pc[2] / ps, dc = Math.sqrt(dr * dr + dg * dg + db * db);

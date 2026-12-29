@@ -170,4 +170,12 @@ window.JFAI = { state: st,
     if (r.frac === 0 || st.lost) { await make(); st.remade++; r = run(img); }
     window.__g = null; if (!light && Object.keys(st.gl).length) r.Z = guides(img, r.F, r.P);
     return r;
+  },
+  /* 2026-12-29 運営「タブレットでデザインしたい」：採用した案（canvas）は顔の中心と幅で人を置く。顔の目印（頬の左右・あご・額）から取る。渡すのは顔のまわりを切った絵（ImageData）。返すのはその絵の中の位置。外へは出さない */
+  async faceIn(id) {
+    /* 顔の目印の部品（約4MB）は、採用した案を初めて描く時にだけ読む。切り抜きの案内（?guide）とは別に持つ＝切り抜きの結果は変わらない */
+    if (!st.fk) st.fk = (async () => { const m = await fetchBytes(abs(GFILES.f), () => {}); return FaceLandmarker.createFromOptions(st.fs, { baseOptions: { modelAssetBuffer: m, delegate: 'CPU' }, canvas: new OffscreenCanvas(1, 1), runningMode: 'IMAGE', numFaces: 1, minFaceDetectionConfidence: 0.3, minFacePresenceConfidence: 0.3 }); })().catch(e => { st.fk = null; throw e; });
+    const fk = await st.fk, w = id.width, h = id.height, r = fk.detect(id);
+    return (r.faceLandmarks || []).map(lm => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of lm) { const x = q.x * w, y = q.y * h; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const P = i => [lm[i].x * w, lm[i].y * h]; return { x0, x1, y0, y1, l: P(234), r: P(454), n: P(1), t: P(10), c: P(152) }; });
   } };

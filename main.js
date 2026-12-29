@@ -232,7 +232,7 @@
   function autoC(){ S.c=colOf(S.d); swatch(); }
   function mark(box,key){ [].forEach.call($(box).children,function(k){ if(k.tagName!=='P') k.setAttribute('aria-pressed', k.dataset[key]===S[key]); }); }
   // 12/28 運営「ジャンルで分けて選びやすくわかりやすく見やすく」：上のボタンでジャンルを選ぶ。見本の絵には、このお客さまの写真を入れて出す
-  var GEN=[['gAll',''],['gSam','nabcdefg'],['gAd','ABCDEF'],['gMag','lmo'],['gStr','qrs'],['gRet','tuv'],['gSim','wxy'],['gFam','hi'],['gDuo','j'],['gKid','k']], GN='gAll', THN=0;
+  var GEN=[['gAll',''],['gSam','nabcdefg'],['gAd','ABCDEF'],['gMag','lmo'],['gStr','qrs'],['gRet','tuv'],['gSim','wxy'],['gFam','hi'],['gDuo','j'],['gKid','k'],['gKit','']], GN='gAll', THN=0;
   var DNAME={ h:'FAMILY A', i:'FAMILY B', j:'DUO', k:'TOKYO KID' };
   function designs(){
     var td=$('td'), gs=$('gens'); td.innerHTML=''; gs.innerHTML='';
@@ -241,6 +241,7 @@
     if(!many && JFSam.TPL[S.d].group) setTpl('a');
     var ab=document.createElement('button'); ab.type='button'; ab.id='autoBack'; ab.textContent=T('autoBack'); ab.onclick=function(){ autoOpen(true); }; gs.appendChild(ab);
     GEN.forEach(function(g){ var b=document.createElement('button'); b.type='button'; b.dataset.g=g[0]; b.textContent=T(g[0]); b.setAttribute('aria-pressed',g[0]===GN); b.onclick=function(){ GN=g[0]; designs(); $('sheet').scrollTop=0; }; gs.appendChild(b); });
+    if(GN==='gKit'){ kitList(); return; } kitStop();
     GEN.forEach(function(g){ if(!g[1] || (GN!=='gAll' && GN!==g[0])) return;
       if(GN==='gAll'){ var hh=document.createElement('p'); hh.className='dgh'; hh.textContent=T(g[0]); td.appendChild(hh); }
       g[1].split('').forEach(function(d,i){ if(JFSam.TPL[d].group && !many) return;
@@ -251,6 +252,52 @@
         td.appendChild(b); }); });
     thumbD();
   }
+  // ---- 2026-12-29 運営「タブレットでデザインしたい／そこら辺はこっちで選ぶから」：採用した案（canvas で描く124件）を、開いている写真で一覧に出す ----
+  //   描くのは kit/host.html の枠（でざいんの kit.js と g*.js をそのまま読む。道具\kitを写す.py で写した物）。この画面は一覧に札を1つ足すだけ（二つ目の一覧は作らない）
+  //   1件ずつ順に描く（1件 約0.5秒・重い案は後ろ）。見えた所から描く。押すと大きく見て、保存できる。編集の画面には入らない（人を動かす・字を直すは、この作りの案ではまだ出来ない）
+  // 下・左右が切れた写真では、切れ目が浮く案を出さない（12/29 運営「切れ目が変なところで見えているのがダメ」）。浮くかどうかは描いた絵で判定する（kit の kireMiru）。
+  //   江崎さんの下が切れた3枚で浮いた案（KIRE）は後ろに回して描く＝消えても、見ている所の並びが動かない
+  var KIRE=[116,118,207,241,252,254,255,261,265,270,290,298,314,321,400,408,412,419,430,432,435,442,443,444,446,448,454,465];
+  var KIT={ fr:null, ids:[], fuda:{}, cut:null, P:null, th:{}, q:[], run:false, io:null, my:0 };
+  function kitFrame(){ return KIT.fr || (KIT.fr=new Promise(function(ok,ng){ var f=document.createElement('iframe'); f.style.cssText='position:fixed;left:-9999px;top:0;width:10px;height:10px;border:0;opacity:0;pointer-events:none'; /* 隠す（display:none）にすると中の時計が遅くなり、描くのが1件4秒になった */ f.tabIndex=-1; f.setAttribute('aria-hidden','true'); f.src='kit/host.html';
+      f.onload=function(){ var w=f.contentWindow; if(w && w.kitDraw) ok(w); else ng(new Error('kit')); }; f.onerror=function(){ ng(new Error('kit')); }; document.body.appendChild(f); })
+    .then(async function(w){ KIT.fuda=await (await fetch('kit/fuda.json')).json(); KIT.ids=Object.keys(KIT.fuda).map(Number).filter(function(i){ return w.D2[i]; }).sort(function(a,b){ return (KIT.fuda[a].h?1:0)-(KIT.fuda[b].h?1:0) || a-b; }); return w; })
+    .catch(function(e){ KIT.fr=null; throw e; })); }
+  // 開いている写真の人を、案が受け取る形にする：切り抜いた絵（顔の幅が186画素の2倍になる大きさ）と、顔の中心・絵の幅と高さ
+  //   顔は顔の目印（JFAI.faceIn）から：幅＝目印の箱の幅×0.88・中心＝箱の中心（江崎さんの8枚で測った。見つからない時は肌の塊の四角から見込む＝幅0.39×√(幅×高さ)）
+  function kitP(){ var cut=S.cut; if(KIT.cut===cut && KIT.P) return KIT.P; KIT.cut=cut; KIT.th={}; return KIT.P=(async function(){
+    var W=cut.rgba.width, H=cut.rgba.height, b0=cut.bbox||JFSam.bbox(cut.rgba), bb={ x0:b0.x, y0:b0.y, x1:b0.x+b0.w-1, y1:b0.y+b0.h-1, mx:b0.x+b0.mx }, a=document.createElement('canvas'); a.width=W; a.height=H;
+    a.getContext('2d').putImageData(cut.rgba instanceof ImageData ? cut.rgba : new ImageData(new Uint8ClampedArray(cut.rgba.data.buffer,cut.rgba.data.byteOffset,W*H*4),W,H),0,0);
+    var f=(cut.faces||[]).slice().sort(function(p,q){ return (q.x1-q.x0)*(q.y1-q.y0)-(p.x1-p.x0)*(p.y1-p.y0); })[0], fw, fx, fy, how='形から';
+    if(f){ var w=f.x1-f.x0, h=f.y1-f.y0; fw=0.39*Math.sqrt(w*h); fx=f.x0+0.435*w; fy=f.y0+0.39*h; how='肌の塊';
+      try{ var s=Math.round(Math.max(w,h)*1.5), x0=Math.max(0,Math.round((f.x0+f.x1)/2-s/2)), y0=Math.max(0,Math.round((f.y0+f.y1)/2-s/2)), cw=Math.min(W-x0,s), ch=Math.min(H-y0,s), c=document.createElement('canvas'); c.width=cw; c.height=ch;
+        var x=c.getContext('2d',{ willReadFrequently:true }); x.fillStyle='#8a8a8a'; x.fillRect(0,0,cw,ch); x.drawImage(a,-x0,-y0);
+        var L=window.JFAI && JFAI.faceIn ? await JFAI.faceIn(x.getImageData(0,0,cw,ch)) : null, m=L&&L[0];
+        if(m && m.x1-m.x0>8){ fw=0.88*(m.x1-m.x0); fx=x0+(m.x0+m.x1)/2; fy=y0+(m.y0+m.y1)/2; how='顔の目印'; } }catch(e){} }
+    else { fw=Math.max(20,bb.w*0.22); fx=bb.mx; fy=bb.y0+fw*0.9; }
+    var bw=bb.x1-bb.x0+1, bh=bb.y1-bb.y0+1, k=186/fw, K2=Math.min(2*k, 5600/Math.max(bw,bh)), o=document.createElement('canvas'); o.width=Math.max(2,Math.round(bw*K2)); o.height=Math.max(2,Math.round(bh*K2));
+    var ox=o.getContext('2d'); ox.imageSmoothingQuality='high'; ox.drawImage(a,bb.x0,bb.y0,bw,bh,0,0,o.width,o.height); a.width=a.height=1;
+    var blob=await new Promise(function(ok){ o.toBlob(ok,'image/png'); }), im=new Image(); im.src=URL.createObjectURL(blob); await im.decode(); o.width=o.height=1;
+    var who={ img:im, b:[(fx-bb.x0)*k,(fy-bb.y0)*k,bw*k,bh*k,186], cut:{ l:bb.x0<=2, r:bb.x1>=W-3, b:bb.y1>=H-3 }, how:how, fw:Math.round(fw) }; window.__kitP={ b:who.b.map(Math.round), cut:who.cut, how:how, fw:who.fw, img:[im.naturalWidth,im.naturalHeight] }; return who; })(); }
+  function kitStop(){ KIT.my++; KIT.q=[]; if(KIT.io){ KIT.io.disconnect(); KIT.io=null; } }
+  async function kitRun(){ if(KIT.run) return; KIT.run=true; try{ while(KIT.q.length){ var my=KIT.my, b=KIT.q.shift(), id=+b.dataset.k; if(!b.isConnected) continue;
+      try{ var w=await kitFrame(), who=await kitP(); if(my!==KIT.my) continue; var t=performance.now(), r=await w.kitDraw(id,who), cv=b.firstChild, x=cv.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(r.canvas,0,0,cv.width,cv.height); KIT.th[id]={ ms:Math.round(performance.now()-t), kire:r.kire, miss:r.miss }; b.dataset.ok='1'; if(r.kire){ b.hidden=true; b.dataset.kire=r.kire; } }
+      catch(e){ b.dataset.ok='0'; b.title=String(e&&e.message||e); }
+      await frame(); } } finally{ KIT.run=false; window.__kit={ n:Object.keys(KIT.th).length, th:KIT.th }; } }
+  async function kitList(){ kitStop(); var my=KIT.my, td=$('td'), p=document.createElement('p'); p.className='dgh'; p.id='kitH'; p.textContent=T('kitWait'); td.appendChild(p);
+    try{ await kitFrame(); }catch(e){ p.textContent=T('kitFail'); return; } if(my!==KIT.my || GN!=='gKit') return; p.textContent=T('gKit');
+    KIT.io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(!e.isIntersecting) return; KIT.io.unobserve(e.target); KIT.q.push(e.target); }); kitRun(); },{ root:null, rootMargin:'300px' });
+    var who=await kitP(); if(my!==KIT.my || GN!=='gKit') return; var cutE=who.cut.b||who.cut.l||who.cut.r, ids=cutE ? KIT.ids.filter(function(i){ return KIRE.indexOf(i)<0; }).concat(KIT.ids.filter(function(i){ return KIRE.indexOf(i)>=0; })) : KIT.ids;
+    ids.forEach(function(id){ var b=document.createElement('button'); b.type='button'; b.className='kt'; b.dataset.k=id; b.setAttribute('aria-label',T('gKit')+' '+id); var cv=document.createElement('canvas'); cv.width=250; cv.height=372; b.appendChild(cv);
+      b.onclick=function(){ kitBig(id); }; td.appendChild(b); KIT.io.observe(b); }); }
+  // 押した1件を大きく見る。［保存する］は 1000×1486 の JPEG（グッズに合わせた大きさは、作る物が決まってから）
+  async function kitBig(id){ var v=$('kitV'), cv=$('kitC'); v.hidden=false; v.dataset.k=id; $('kitMsg').textContent=T('kitWait'); $('kitSave').disabled=true; var x=cv.getContext('2d'); x.clearRect(0,0,1000,1486);
+    try{ var w=await kitFrame(), who=await kitP(), r=await w.kitDraw(id,who); if(v.hidden || +v.dataset.k!==id) return; x.drawImage(r.canvas,0,0); $('kitMsg').textContent=''; $('kitSave').disabled=false; window.__kitBig={ id:id, kire:r.kire }; }
+    catch(e){ $('kitMsg').textContent=T('kitFail'); } }
+  $('kitBack').onclick=function(){ $('kitV').hidden=true; };
+  $('kitSave').onclick=async function(){ var blob=await new Promise(function(ok){ $('kitC').toBlob(ok,'image/jpeg',0.95); }) /* 12/29 運営「背景透過が必要ないデザインはJPEG」（でざいん経由）。この作りの案は紙を全面に塗る＝透明が無い。工房が JPEG を受けるかは未確認 */, d=new Date(), p=function(x){ return (x<10?'0':'')+x; }, nm='samurai_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'_'+$('kitV').dataset.k+'.jpg', file=new File([blob],nm,{ type:'image/jpeg' });
+    function dl(){ var a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=nm; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },4000); }
+    if(navigator.canShare && navigator.canShare({ files:[file] })){ try{ await navigator.share({ files:[file] }); }catch(e){ if(!(e && e.name==='AbortError')) dl(); } } else dl(); };
   // 小さくした切り抜き（見本の絵に使う）
   function miniCut(cut,px){ var W=cut.rgba.width, H=cut.rgba.height, k=Math.min(1,px/Math.max(W,H)), a=document.createElement('canvas'), z=document.createElement('canvas');
     a.width=W; a.height=H; a.getContext('2d').putImageData(cut.rgba instanceof ImageData ? cut.rgba : new ImageData(new Uint8ClampedArray(cut.rgba.data.buffer,cut.rgba.data.byteOffset,W*H*4),W,H),0,0); /* 覚えた切り抜き・足した切り抜きは ImageData でないことがある */ z.width=Math.round(W*k); z.height=Math.round(H*k); var zx=z.getContext('2d',{ willReadFrequently:true }); zx.imageSmoothingQuality='high'; zx.drawImage(a,0,0,z.width,z.height);

@@ -98,7 +98,7 @@
     cSun:['朝焼け','Sunrise','朝霞','Aurore','Amanecer'], cEve:['夕空','Dusk','晚霞','Soir','Ocaso'], cRain:['虹','Rainbow','彩虹','Pastel','Pastel'],
     gAll:['すべて','All','全部','Tout','Todo'], gSam:['侍','Samurai','武士','Samouraï','Samurái'], gAd:['ポスター','Poster','海报','Affiche','Póster'], gMag:['雑誌','Magazine','杂志','Magazine','Revista'], gStr:['ストリート','Street','街头','Street','Urbano'], gRet:['レトロ','Retro','复古','Rétro','Retro'], gSim:['シンプル','Simple','简约','Simple','Simple'],
     cV1:['色 1','Color 1','颜色 1','Couleur 1','Color 1'], cV2:['色 2','Color 2','颜色 2','Couleur 2','Color 2'], cV3:['色 3','Color 3','颜色 3','Couleur 3','Color 3'],
-    gFam:['家族','Family','家庭','Famille','Familia'], gDuo:['2人','For two','双人','À deux','Para dos'], gKid:['子供','Kids','儿童','Enfants','Niños'],
+    gFam:['家族','Family','家庭','Famille','Familia'], gDuo:['2人','For two','双人','À deux','Para dos'], gKid:['子供','Kids','儿童','Enfants','Niños'], gKit:['新しいデザイン','New designs','新设计','Nouveaux designs','Diseños nuevos'], kitWait:['作っています…','Making…','制作中…','Création…','Creando…'], kitFail:['作れませんでした','Could not make it','无法制作','Échec','No se pudo crear'], kitBack:['もどる','Back','返回','Retour','Volver'],
     cRed:['赤','Red','红','Rouge','Rojo'], cBlue:['青','Blue','蓝','Bleu','Azul'], cGreen:['緑','Green','绿','Vert','Verde'], cWhite:['白','White','白','Blanc','Blanco'], cBlack:['黒','Black','黑','Noir','Negro'],
     nudge:['微調整','Nudge','微调','Ajuster','Ajustar'],
     homePos:['元の位置','Reset position','原位置','Position initiale','Posición inicial'],

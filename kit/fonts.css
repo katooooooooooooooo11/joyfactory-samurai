@@ -1,0 +1,56 @@
+/* 道具\字を置く.py が作る。手で直さない */
+@font-face{font-family:"Anton";src:url("fonts/anton/Anton-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Bebas Neue";src:url("fonts/bebasneue/BebasNeue-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Archivo Black";src:url("fonts/archivoblack/ArchivoBlack-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Inter";src:url("fonts/inter/Inter%5Bopsz%2Cwght%5D.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Oswald";src:url("fonts/oswald/Oswald%5Bwght%5D.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Alfa Slab One";src:url("fonts/alfaslabone/AlfaSlabOne-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Rubik Mono One";src:url("fonts/rubikmonoone/RubikMonoOne-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Dela Gothic One";src:url("fonts/delagothicone/DelaGothicOne-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Reggae One";src:url("fonts/reggaeone/ReggaeOne-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Yuji Boku";src:url("fonts/yujiboku/YujiBoku-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Noto Sans JP";src:url("fonts/notosansjp/NotoSansJP%5Bwght%5D.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Noto Serif JP";src:url("fonts/notoserifjp/NotoSerifJP%5Bwght%5D.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Shippori Mincho B1";src:url("fonts/shipporiminchob1/ShipporiMinchoB1-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Shippori Mincho B1";src:url("fonts/shipporiminchob1/ShipporiMinchoB1-ExtraBold.ttf") format("truetype");font-weight:800;font-style:normal;font-display:block}
+@font-face{font-family:"Potta One";src:url("fonts/pottaone/PottaOne-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"DotGothic16";src:url("fonts/dotgothic16/DotGothic16-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"VT323";src:url("fonts/vt323/VT323-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Space Mono";src:url("fonts/spacemono/SpaceMono-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Space Mono";src:url("fonts/spacemono/SpaceMono-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Special Elite";src:url("fonts/specialelite/SpecialElite-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Playfair Display";src:url("fonts/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Abril Fatface";src:url("fonts/abrilfatface/AbrilFatface-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"DM Serif Display";src:url("fonts/dmserifdisplay/DMSerifDisplay-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Bowlby One";src:url("fonts/bowlbyone/BowlbyOne-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Rock Salt";src:url("fonts/rocksalt/RockSalt-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Permanent Marker";src:url("fonts/permanentmarker/PermanentMarker-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Caveat Brush";src:url("fonts/caveatbrush/CaveatBrush-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Pacifico";src:url("fonts/pacifico/Pacifico-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Righteous";src:url("fonts/righteous/Righteous-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Audiowide";src:url("fonts/audiowide/Audiowide-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Syne";src:url("fonts/syne/Syne%5Bwght%5D.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Unbounded";src:url("fonts/unbounded/Unbounded%5Bwght%5D.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Climate Crisis";src:url("fonts/climatecrisis/ClimateCrisis%5BYEAR%5D.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Bangers";src:url("fonts/bangers/Bangers-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Cinzel";src:url("fonts/cinzel/Cinzel%5Bwght%5D.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Black Ops One";src:url("fonts/blackopsone/BlackOpsOne-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Saira Stencil One";src:url("fonts/sairastencilone/SairaStencilOne-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Share Tech Mono";src:url("fonts/sharetechmono/ShareTechMono-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"IBM Plex Mono";src:url("fonts/ibmplexmono/IBMPlexMono-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"IBM Plex Mono";src:url("fonts/ibmplexmono/IBMPlexMono-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Barlow Condensed";src:url("fonts/barlowcondensed/BarlowCondensed-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Barlow Condensed";src:url("fonts/barlowcondensed/BarlowCondensed-ExtraBold.ttf") format("truetype");font-weight:800;font-style:normal;font-display:block}
+@font-face{font-family:"League Gothic";src:url("fonts/leaguegothic/LeagueGothic%5Bwdth%5D.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Titan One";src:url("fonts/titanone/TitanOne-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Graduate";src:url("fonts/graduate/Graduate-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Courier Prime";src:url("fonts/courierprime/CourierPrime-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Courier Prime";src:url("fonts/courierprime/CourierPrime-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:block}
+@font-face{font-family:"Six Caps";src:url("fonts/sixcaps/SixCaps.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Krona One";src:url("fonts/kronaone/KronaOne-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"League Spartan";src:url("fonts/leaguespartan/LeagueSpartan%5Bwght%5D.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Bodoni Moda";src:url("fonts/bodonimoda/BodoniModa%5Bopsz%2Cwght%5D.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+@font-face{font-family:"Yuji Mai";src:url("fonts/yujimai/YujiMai-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Zen Old Mincho";src:url("fonts/zenoldmincho/ZenOldMincho-Black.ttf") format("truetype");font-weight:900;font-style:normal;font-display:block}
+@font-face{font-family:"Tenor Sans";src:url("fonts/tenorsans/TenorSans-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"Hanken Grotesk";src:url("fonts/hankengrotesk/HankenGrotesk%5Bwght%5D.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}

@@ -95,6 +95,8 @@ body.s2 main{overflow:hidden;max-width:480px;padding:0;height:calc(100vh - 52px)
 .grid img,.grid canvas{display:block;width:100%;border-radius:8px;border:1px solid #DDD}
 .grid img{aspect-ratio:7/8}
 .grid canvas{aspect-ratio:1;background:var(--sf2)}
+.grid .kt canvas{aspect-ratio:250/372}
+#kitV{position:fixed;inset:0;z-index:60;background:#10181F;display:flex;flex-direction:column;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}#kitV[hidden]{display:none}#kitC{flex:1;min-height:0;max-width:100%;aspect-ratio:1000/1486;object-fit:contain;border-radius:8px;background:#222}#kitV .kb{display:flex;gap:12px;width:100%;max-width:520px}#kitV .kb button{flex:1;min-height:52px;border-radius:12px;border:1px solid #556;background:#fff;color:#10181F;font:inherit;font-size:16px;font-weight:700}#kitV .kb button:disabled{opacity:.4}#kitSave{background:var(--sel,#E4B95A)!important;border-color:transparent!important}#kitMsg{min-height:20px;margin:0;color:#fff;font-size:14px}
 .grid button[aria-pressed=true] img,.grid button[aria-pressed=true] canvas{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel)}
 .grid button[aria-pressed=true]{color:var(--selt)}
 .dgh{grid-column:1/-1;margin:10px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:15px;font-weight:700}.dgh:first-child{margin-top:0;padding-top:0;border-top:0}
@@ -443,6 +445,7 @@ body.narabe #barMain{visibility:hidden}
   <a class="big" id="kGoOpen" href="#" target="_blank" rel="noopener noreferrer" data-t="open">開く</a>
   <button class="big sec" id="kGoX" data-t="cancel">やめる</button>
 </div></div>
+<div id="kitV" hidden><canvas id="kitC" width="1000" height="1486"></canvas><p id="kitMsg" aria-live="polite"></p><div class="kb"><button type="button" id="kitBack" data-t="kitBack">もどる</button><button type="button" id="kitSave" data-t="save">保存する</button></div></div>
 <script src="i18n.js"></script>
 <script src="jfload.js"></script>
 <script src="kirinuki.js"></script>
