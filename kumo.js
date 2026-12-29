@@ -167,8 +167,7 @@
     var a=await findAll(num); if(a.length) return a;
     var k0=norm(num); if(!k0) return [];
     var ks=(await expand([k0])).filter(function(k){ return k!==k0; }); if(!ks.length) return [];
-    var td=today();
-    return (await groups()).filter(function(g){ return g.nums.some(function(k){ if(ks.indexOf(k)<0) return false; return /^u/.test(k) || today(g.at)===td; }); }).reverse();
+    return (await groups()).filter(function(g){ return ks.some(function(k){ return hitNum(g,k); }); }).reverse();
   }
 
   // 12/15 番号の鍵：バンドの数字（'007'→'7'）か、QR で読んだお客さまの番号（'u2817'・qrband.js）。ファイル名に使える英小文字と数字だけ。使えない物は ''
@@ -182,9 +181,11 @@
   async function names(pre){ var a=[]; (await listIn(pre)).forEach(function(o){ var g=parse(o.base); if(g){ g.name=pre+o.base; a.push(g); } }); return a; }
   // まだ終わっていない組の一覧（新しい順）
   async function groups(){ return (await names('raw/')).sort(function(x,y){ return y.at-x.at; }); }
-  async function find(num){ num=norm(num); if(!num) return null; var a=await groups(); for(var i=0;i<a.length;i++) if(a[i].nums.indexOf(num)>=0) return a[i]; return null; }
+  // 12/29 運営「タブレット7番選択したら 昨日の7番が出る」：リストバンドの番号と予約外の番号（x）は毎日 1 から。番号で探す時は、今日上げた写真だけ。u（お客さまの番号・QR）は日をまたいでも同じ人なので、そのまま
+  function hitNum(g,k){ return g.nums.indexOf(k)>=0 && (/^u/.test(k) || today(g.at)===today()); }
+  async function find(num){ num=norm(num); if(!num) return null; var a=await groups(); for(var i=0;i<a.length;i++) if(hitNum(a[i],num)) return a[i]; return null; }
   // その番号が入っている、終わっていない写真を全部（古い順＝撮った順）
-  async function findAll(num){ num=norm(num); if(!num) return []; return (await groups()).filter(function(g){ return g.nums.indexOf(num)>=0; }).reverse(); }
+  async function findAll(num){ num=norm(num); if(!num) return []; return (await groups()).filter(function(g){ return hitNum(g,num); }).reverse(); }
   async function put(nums,blob){ var name='raw/'+Date.now()+'_'+keyPart(nums).s+'.jpg'; await upload(name,blob,'image/jpeg'); return name; }
   async function get(name){ var id=await idOf(name); var r=await gcall(DRV+'/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',{ nf:'置き場に写真がありません' }); return r.blob(); }
   // 終わった写真は done/ へ（消さない）
