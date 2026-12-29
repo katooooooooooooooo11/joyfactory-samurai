@@ -211,7 +211,10 @@ body.tab #hMov{display:none}
 .lng{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:0 6px;min-height:44px;color:#fff}
 .lng svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8}
 .lng select{min-height:36px;padding:0 6px;border:1px solid #3A4654;border-radius:8px;background:#1B232D;color:#fff;font:inherit;font-size:14px}
-body.s2 .lng{display:none!important}
+/* 12/29 運営「右上で言語の切り替え出来るね？」：おすすめ・編集の画面でも右上に出す。スマホの編集の画面だけは帯に入りきらないので出さない */
+body.s2 .lng{order:1;margin-left:auto}body.s2 #bMore,body.s2 #bKeep,body.s2 #bDone{order:2}
+@media (min-width:600px){body.s2 #bMore{margin-left:0!important}}
+@media (max-width:599px){body.s2:not(.narabe) .lng{display:none!important}}
 .ebar .it span{white-space:nowrap}
 /* 消しゴム：選んでいる方は塗りつぶし（前は薄い紫で分かりにくかった）・帯の頭に今の動き */
 .brh{margin:0 10px 0 6px;font-size:14px;font-weight:700;white-space:nowrap;color:var(--selt)}
@@ -259,7 +262,7 @@ body.tab #barSel,body.tab #barBrush{min-width:0}
 .auto[hidden]{display:none}
 .auto h2{margin:0;font-size:20px;line-height:1.4;text-align:center}
 .ag{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:min(100%,calc((100dvh - 230px) * .875));margin:0 auto}
-.ag button{padding:8px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+.ag button{font-family:inherit;color:inherit;padding:8px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.08)}
 .ag button:active{border-color:var(--sel);box-shadow:0 0 0 3px var(--sel)}
 .ag canvas{display:block;width:100%;aspect-ratio:7/8;border-radius:8px}
 .ag .wait canvas{background:linear-gradient(100deg,#ECEEF2 30%,#F8F9FB 50%,#ECEEF2 70%) 0 0/300% 100%;animation:autoW 1.4s linear infinite}
@@ -268,6 +271,13 @@ body.tab #barSel,body.tab #barBrush{min-width:0}
 .af{display:flex;gap:12px;width:100%;max-width:560px;margin:0 auto}.af .big{margin:0;flex:1 1 0;min-width:0;padding:0 8px;font-size:16px;line-height:1.3}
 body.tab .auto{gap:22px}body.tab .auto h2{font-size:26px}
 body.tab .ag{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;width:min(100%,1500px,calc((100dvh - 250px) * 3.5 + 48px))}
+/* 12/29 おすすめ3つ → 近い物：カードの下に名前（感じ／選んだデザイン）。3つの時は、スマホは上2・下1、タブレットは横に3つ */
+.ag button span{display:block;padding:6px 0 0;font-size:clamp(11px,3.6vw,15px);font-weight:700;line-height:1.35;white-space:nowrap}
+.ag button[aria-current]{border-color:var(--sel);box-shadow:0 0 0 3px var(--sel)}.ag button[aria-current] span{color:var(--selt)}
+.ag{width:min(100%,calc((100dvh - 290px) * .875))}
+.auto:not(.near) .ag{grid-template-columns:repeat(4,minmax(0,1fr))}.auto:not(.near) .ag button{grid-column:span 2}.auto:not(.near) .ag button:nth-child(3){grid-column:2/span 2}
+body.tab .auto:not(.near) .ag{grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,1300px,calc((100dvh - 290px) * 2.625 + 32px))}body.tab .auto:not(.near) .ag button,body.tab .auto:not(.near) .ag button:nth-child(3){grid-column:auto}
+body.tab .ag{width:min(100%,1500px,calc((100dvh - 290px) * 3.5 + 48px))}body.tab .ag button span{font-size:17px}
 body.s2.narabe .ed{display:none!important}
 body.narabe #barMain{visibility:hidden}
 #gens #autoBack{border-color:var(--sel);color:var(--selt)}
@@ -335,8 +345,8 @@ body.narabe #barMain{visibility:hidden}
   <!-- ② 仕上げ（Canva と同じ作り）：写真の上の人・文字・帯を押して選ぶ。下の帯は、選んでいない時と選んでいる時で変わる -->
   <section class="step" id="s2">
     <!-- 12/29 写真を開くと、出来上がりを4枚ずつ並べる。押した1枚がそのまま下の編集の画面に出る -->
-    <div class="auto" id="auto" hidden><h2 data-t="autoT">好きなデザインを押してください</h2><div class="ag" id="autoG"></div>
-      <div class="af"><button class="big sec" id="autoMore" data-t="autoMore">ほかの4枚を見る</button><button class="big sec" id="autoAll" data-t="autoAll">全部のデザイン</button></div></div>
+    <div class="auto" id="auto" hidden><h2 id="autoH" data-t="autoT">好きな感じを押してください</h2><div class="ag" id="autoG"></div>
+      <div class="af"><button class="big sec" id="autoMore" data-t="autoMore">ほかの3つを見る</button><button class="big sec" id="autoAll" data-t="autoAll">デザインの一覧を見る</button></div></div>
     <div class="stage" id="stage">
       <div class="pvw" id="pvw"><canvas class="prev chk" id="pv" width="1575" height="1800"></canvas><canvas id="pvd" width="525" height="600"></canvas><i class="gd gv" id="gdV" hidden></i><i class="gd gh" id="gdH" hidden></i><i id="brC" hidden></i>
         <div id="ov" hidden><div class="fr" id="fr"><i class="hd h0"></i><i class="hd h1"></i><i class="hd h2"></i><i class="hd h3"></i>

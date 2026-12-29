@@ -12,7 +12,7 @@
   var NOAUTO = new URLSearchParams(location.search).get('auto')==='0';   // 試しだけ：出来上がりを並べる画面を出さずに、編集の画面から始める
   var IMG = {};  // 読んだテンプレートの絵（同じ物は1回だけ読む）
   function img(src){ return IMG[src] || (IMG[src] = new Promise(function(ok,ng){ var im=new Image(); im.onload=function(){ ok(im); }; im.onerror=function(){ ng(new Error('テンプレートを読めません：'+src)); }; im.src=src; })); }
-  async function tplImgs(full){ if(JFSam.TPL[S.d].none) return { img:null, front:null }; /* なし：テンプレートの絵は使わない */ var k=(JFSam.TPL[S.d].src||S.d)+'_'+S.c; /* F・G は c・d の字を借りる */ return { img: await img('tpl/'+(full?'full_':'pv3_')+k+'.png'), front: JFSam.TPL[S.d].front==='white' ? await img('tpl/'+(full?'fr_':'frpv3_')+(JFSam.TPL[S.d].src||S.d)+(JFSam.TPL[S.d].frOne?'':'_'+S.c)+'.png') : null, num: JFSam.TPL[S.d].date ? await img('tpl/num.png') : null }; }
+  async function tplImgs(full){ if(JFSam.TPL[S.d].none) return { d:S.d, img:null, front:null }; /* なし：テンプレートの絵は使わない */ var k=(JFSam.TPL[S.d].src||S.d)+'_'+S.c; /* F・G は c・d の字を借りる */ return { d:S.d, img: await img('tpl/'+(full?'full_':'pv3_')+k+'.png'), front: JFSam.TPL[S.d].front==='white' ? await img('tpl/'+(full?'fr_':'frpv3_')+(JFSam.TPL[S.d].src||S.d)+(JFSam.TPL[S.d].frOne?'':'_'+S.c)+'.png') : null, num: JFSam.TPL[S.d].date ? await img('tpl/num.png') : null }; }
   function dayDot(){ var d=new Date(), z=function(n){ return (n<10?'0':'')+n; }; return d.getFullYear()+'.'+z(d.getMonth()+1)+'.'+z(d.getDate()); }
   // 12/29 運営「ピクセル具合・ポリゴン具合を調整できるように」：粗さは人の絵ごとに持つ（-3 細かい 〜 3 粗い・0 は標準）。描く時は 'dot:2' の形で渡す
   function fKey(){ var a=(S.ara||{})[S.filter]|0; return S.filter+(a?':'+a:''); }
@@ -22,7 +22,7 @@
   var VZ={k:1,x:0,y:0}, ZG=null, BR={on:false,q:null,mode:'e',size:24,z:false}; // 12/16 台帳20番：写真の拡大・消しゴム（下の方で使う）
   function show(n){ ['s1','s2','s3'].forEach(function(id,i){ $(id).classList.toggle('on', i===n-1); }); $('st').textContent = n+' / 3'; $('back').hidden = n===1; window.scrollTo(0,0); S.step=n; if(n===1) setTimeout(function(){ if(typeof numShow==='function') numShow(); if(typeof kListLoad==='function'){ KL.numOpen=false; kListDraw(); kListLoad(); } },0); else if(typeof kListDraw==='function') kListDraw();
     document.body.classList.toggle('s2', n===2); if(n!==2){ autoShow(false); sheet(null); $('menu').hidden=true; vzReset(); brushOff(); } else { fit(); requestAnimationFrame(fit); } }
-  $('back').onclick = function(){ if(AUTO.on && AUTO.again){ autoShow(false); return; }   /* ［おすすめ］から来た時は、作っていた物に戻る */ drSave(); if(S.step===2) drHome(); show(Math.max(1,(S.step||1)-1)); };
+  $('back').onclick = function(){ if(AUTO.on && AUTO.near){ autoBackOne(); return; } if(AUTO.on && AUTO.again){ autoShow(false); if(AUTO.bk){ Object.assign(AUTO,AUTO.bk); AUTO.bk=null; } return; }   /* ［おすすめ］から来た時は、作っていた物に戻る */ drSave(); if(S.step===2 && !AUTO.on && autoRet()) return;   /* 12/29 編集からは、押す前にいた画面（近い物・3つ）へ */ if(S.step===2) drHome(); show(Math.max(1,(S.step||1)-1)); };
   $('bShot').onclick = function(){ $('fShot').click(); };
   $('bPick').onclick = function(){ $('fPick').click(); };
   $('fShot').onchange = $('fPick').onchange = function(e){ var f=e.target.files[0]; e.target.value=''; if(f){ CARD=null; kOpen=true; numShow(); Promise.resolve(run(f)).then(null,function(){}).then(function(){ kOpen=false; numShow(); }); } };
@@ -258,7 +258,14 @@
   // ---- 12/29 運営「テンプレートとして自動作成してそこからデザインを変更できるように」（画面の案 A を了承）----
   //   写真を開くと、このお客さまの写真で出来上がりを4枚ずつ並べる。押した1枚がそのまま編集の画面に出る（変える所は今まで通り）
   //   中身はデザイン（TPL）と人の絵（FILTERS）の組。新しい絵は持たない＝元は1つ。合わない組（顔が切れる・字が顔にかかる・人が小さすぎる・はみ出す）は後ろへ回す（消さない）
-  var AUTO={ on:false, again:false, L:[], at:0, my:0 };
+  // 12-29 運営「3択で提案／そこからさらにおススメ／選択して飛べるように／修正は既存のUIで／一覧で全部見られるように」：
+  //   ① 感じの違う3つ → 押すと ② 押した物＋近い3つ → どれか押すと、今までの編集の画面へ。直す画面は新しく作らない。どちらからも［デザインの一覧を見る］
+  var AUTO={ on:false, again:false, L:[], at:0, my:0, near:null };
+  // 感じ（ジャンル）：板のジャンル GEN と同じ物を使う。家族・2人・子供は、人数で分かれているだけなので1つの感じとして扱う
+  function famOf(d){ if('hijk'.indexOf(d)>=0) return 'gFam'; var g=GEN.filter(function(x){ return x[1].indexOf(d)>=0; })[0]; return g?g[0]:''; }
+  function famAll(d){ return 'hijk'.indexOf(d)>=0 ? (people()>1?'hij':'k') : (GEN.filter(function(x){ return x[1].indexOf(d)>=0; })[0]||['',''])[1]; }
+  // 3つずつ、感じが重ならないように並べ替える（合わない物は後ろのまま）
+  function autoThree(a){ var r=a.slice(), o=[]; while(r.length){ var u={}; for(var k=0;k<3&&r.length;k++){ var i=r.findIndex(function(q){ return !u[famOf(q.d)]; }); if(i<0) i=0; var q=r.splice(i,1)[0]; u[famOf(q.d)]=1; o.push(q); } } return o; }
   // u（SAMURAI FOR A DAY）は入れない（「1日侍とかよくわからん」）。［全部のデザイン］には前のまま残る
   var AUTOL={ 1:[['b','dot'],['m','kage'],['s','comic'],['A','plane'], ['q','poly'],['t','comic'],['a','dot'],['C','plane'], ['w','poly'],['d','kage'],['l','plane'],['r','comic']],
     2:[['j','plane'],['b','dot'],['s','comic'],['m','kage'], ['q','poly'],['t','comic'],['w','plane'],['h','dot'], ['C','plane'],['d','kage'],['o','poly'],['v','comic']],
@@ -278,21 +285,32 @@
   function autoShow(on){ AUTO.on=on; $('auto').hidden=!on; document.body.classList.toggle('narabe',on); if(!on) AUTO.my++; }
   // 今の形を控えて、試しに d にして fn を呼び、元に戻す（待たずに終わる所だけ）
   function autoTry(d,fn){ var z={ d:S.d, c:S.c, pos:S.pos, size:S.size, adj:S.adj, sel:S.sel }, u=UNDO, r=REDO, q=NUD, v; try{ startWith(d); v=fn(); } finally{ S.d=z.d; S.c=z.c; S.pos=z.pos; S.size=z.size; S.adj=z.adj; S.sel=z.sel; UNDO=u; REDO=r; NUD=q; $('itC').disabled=S.d==='n'; histBtns(); ui(); } return v; }
-  async function autoOpen(again){ AUTO.again=!!again; AUTO.at=0; AUTO.L=[]; autoShow(true); sheet(null); var my=++AUTO.my, n=Math.min(4,people()), L=AUTOL[(S.cut.faces||[]).length>=JFSam.GROUP_MIN?4:Math.min(3,n)], a=[];
+  async function autoOpen(again){ /* 編集からのぞいただけの時は、選ばずに戻ると前の道（近い物・3つ・一覧）をそのまま覚えている */ AUTO.bk=again?{ L:AUTO.L, at:AUTO.at, near:AUTO.near, cut:AUTO.cut, pn:AUTO.pn, kp:AUTO.kp, again:false }:null; AUTO.again=!!again; AUTO.kp=false; AUTO.cut=S.cut; AUTO.pn=people(); AUTO.at=0; AUTO.L=[]; AUTO.near=null; autoText(); autoShow(true); sheet(null); var my=++AUTO.my, n=Math.min(4,people()), L=AUTOL[(S.cut.faces||[]).length>=JFSam.GROUP_MIN?4:Math.min(3,n)], a=[];
     AUTO.mini={ p:miniCut(S.cut,1000), ex:S.ex.map(function(e){ return Object.assign({},e,{ cut:miniCut(e.cut,1000) }); }) };
-    autoCards([null,null,null,null]);
+    autoCards([null,null,null]);
     for(var i=0;i<L.length;i++){ var bad=0; try{ bad=await autoTry(L[i][0],function(){ return autoBad(L[i][0]); }); }catch(e){} if(my!==AUTO.my) return; a.push({ d:L[i][0], f:L[i][1], bad:bad, i:i }); }
-    a.sort(function(x,y){ return x.bad-y.bad || x.i-y.i; }); AUTO.L=a; autoDraw(); }
-  function autoCards(p){ var G=$('autoG'); G.innerHTML=''; p.forEach(function(q,i){ var b=document.createElement('button'), c=document.createElement('canvas'); b.type='button'; c.width=700; c.height=800; b.appendChild(c); b.disabled=!q; b.className='wait'; b.setAttribute('aria-label',T('dDesign')+' '+(AUTO.at+i+1)); if(q){ b.dataset.d=q.d; b.dataset.f=q.f; b.onclick=function(){ autoPick(q); }; } G.appendChild(b); }); }
-  async function autoDraw(){ var my=++AUTO.my, p=AUTO.L.slice(AUTO.at,AUTO.at+4); autoCards(p); var bs=[].slice.call($('autoG').children);
+    a.sort(function(x,y){ return x.bad-y.bad || x.i-y.i; }); AUTO.L=autoThree(a); autoDraw(); }
+  // 編集の［もどる］：この写真で並べた画面があれば、そこへ戻る。作った物は残し、選び直しても引き継ぐ（kp）。人を足した・減らした時は3つから並べ直す。無ければ（続きから開いた時）false＝写真の一覧へ
+  function autoRet(){ if(!S.cut || AUTO.cut!==S.cut || !AUTO.L.length) return false; txClean(); TXE=null; brushOff(); vzReset(); $('menu').hidden=true;
+    if(AUTO.pn!==people()){ autoOpen(false); AUTO.kp=true; return true; }
+    AUTO.again=false; AUTO.kp=true; AUTO.mini={ p:miniCut(S.cut,1000), ex:S.ex.map(function(e){ return Object.assign({},e,{ cut:miniCut(e.cut,1000) }); }) }; autoText(); autoShow(true); sheet(null); AUTO.t=Date.now(); autoDraw(); return true; }
+  function autoText(){ var n=!!AUTO.near; [['autoH',n?'autoT2':'autoT'],['autoMore',n?'autoRe':'autoMore']].forEach(function(x){ $(x[0]).setAttribute('data-t',x[1]); $(x[0]).textContent=T(x[1]); }); $('auto').classList.toggle('near',n); }
+  // 近い物：同じ感じのデザインを、押した物と同じ人の絵で3つ。足りない分は、同じデザインで人の絵を替えた物。合わない物（顔が切れる など）は出さない
+  async function autoNear(q){ AUTO.near=[q]; AUTO.t=Date.now(); autoText(); autoCards([q,null,null,null]); var my=++AUTO.my, many=(S.cut.faces||[]).length>=JFSam.GROUP_MIN, c=famAll(q.d).split('').filter(function(d){ return d!==q.d && 'nu'.indexOf(d)<0 && (!JFSam.TPL[d].group || many); }), a=[];
+    for(var i=0;i<c.length;i++){ var bad=10; try{ bad=await autoTry(c[i],function(){ return autoBad(c[i]); }); }catch(e){} if(my!==AUTO.my) return; if(bad<10) a.push({ d:c[i], f:q.f, bad:bad, i:i }); }
+    a.sort(function(x,y){ return x.bad-y.bad || x.i-y.i; }); a=a.slice(0,3); ['plane','dot','comic','poly','kage'].forEach(function(f){ if(a.length<3 && f!==q.f) a.push({ d:q.d, f:f }); });
+    AUTO.near=[q].concat(a); autoDraw(); }
+  function autoCards(p){ var G=$('autoG'); G.innerHTML=''; p.forEach(function(q,i){ var b=document.createElement('button'), c=document.createElement('canvas'); b.type='button'; c.width=700; c.height=800; b.appendChild(c); b.disabled=!q; b.className='wait'; b.setAttribute('aria-label',T('dDesign')+' '+(AUTO.near?i+1:AUTO.at+i+1)); if(q){ b.dataset.d=q.d; b.dataset.f=q.f; b.onclick=function(){ if(!AUTO.near) autoNear(q); else if(Date.now()-AUTO.t>500) autoPick(q); /* すばやく2回押しても、近い物の画面を飛ばさない */ }; var k=AUTO.near?(i?'':'autoSel'):famOf(q.d)==='gFam'&&people()<2?'gKid':famOf(q.d); if(k){ var s=document.createElement('span'); s.setAttribute('data-t',k); s.textContent=T(k); b.appendChild(s); } if(AUTO.near && !i) b.setAttribute('aria-current','true'); } G.appendChild(b); }); }
+  async function autoDraw(){ var my=++AUTO.my, p=AUTO.near||AUTO.L.slice(AUTO.at,AUTO.at+3); autoCards(p); var bs=[].slice.call($('autoG').children);
     for(var i=0;i<p.length;i++){ await frame(); if(my!==AUTO.my) return; var d=p[i].d, L=JFSam.TPL[d], kk=(L.src||d)+'_';
       try{ var c0=colOf(d), t={ img:await img('tpl/pv2_'+kk+c0+'.png').catch(function(){ return img('tpl/pv3_'+kk+c0+'.png'); }), front:L.front==='white'?await img('tpl/frpv3_'+(L.src||d)+(L.frOne?'':'_'+c0)+'.png'):null, num:L.date?await img('tpl/num.png'):null }; if(my!==AUTO.my) return;
         var o=autoTry(d,function(){ var q=opt(t); q.adj=JSON.parse(JSON.stringify(S.adj)); return q; }); o.tx=[]; o.filter=p[i].f; o.ex=AUTO.mini.ex;
         bs[i].firstChild.getContext('2d').drawImage(JFSam.compose(AUTO.mini.p,o,700,800),0,0); }catch(e){ tm('並べる絵を作れませんでした：'+(e&&e.message||e)); }
       bs[i].className=''; } }
-  async function autoPick(q){ var again=AUTO.again; autoShow(false); if(again) setTplKeep(q.d); else startWith(q.d); S.filter=q.f; S.ara={}; araBar(); autoC(); mark('td','d'); mark('th','f'); await paintW(); }
-  $('autoMore').onclick=function(){ if(!AUTO.L.length) return; AUTO.at=(AUTO.at+4)%AUTO.L.length; autoDraw(); };
-  $('autoAll').onclick=function(){ autoShow(false); sheet('D'); };
+  async function autoPick(q){ var keep=AUTO.again||AUTO.kp; autoShow(false); if(!keep) startWith(q.d); else if(q.d!==S.d) setTplKeep(q.d); if(!keep || q.f!==S.filter) S.ara={}; S.filter=q.f; araBar(); autoC(); mark('td','d'); mark('th','f'); await paintW(); }
+  function autoBackOne(){ AUTO.near=null; autoText(); autoDraw(); }   /* 近い物から、3つの画面へ戻る（同じ3つ） */
+  $('autoMore').onclick=function(){ if(!AUTO.L.length) return; if(AUTO.near) return autoBackOne(); AUTO.at=(AUTO.at+3)%AUTO.L.length; autoDraw(); };
+  $('autoAll').onclick=function(){ GN='gAll'; autoShow(false); sheet('D'); };
   // 粗さのつまみ：ドットとポリゴンの時だけ出す。動かしている間は、いちばん新しい所だけを描く（途中の分はためない）
   function araBar(){ var on=S.filter==='dot'||S.filter==='poly'; $('araB').hidden=!on; if(on) $('araS').value=(S.ara||{})[S.filter]|0; }
   var ARA=0;
@@ -421,7 +439,7 @@
     $('itAddP').disabled=1+S.ex.length>=EXMAX; $('brH').textContent=T(BR.mode==='e'?'brEh':'brRh');
     frameDraw(); if(BR.on) brushGhost(); }
   function selSet(q){ S.sel=q; nudgeOpen(false); ui(); }
-  function rects(){ if(!S.cut||!S.tpv) return null; var o=opt(S.tpv), R=JFSam.objRects(S.cut,o,525,600);
+  function rects(){ if(!S.cut||!S.tpv||S.tpv.d!==S.d) return null; /* 12/29 デザインを替えた直後は、前のデザインの絵で枠を測らない（誤りになる・違う枠を覚える）。描き終わると frameDraw がもう一度呼ばれる */ var o=opt(S.tpv), R=JFSam.objRects(S.cut,o,525,600);
     S.ex.forEach(function(e){ var o0={}, k; for(k in o) o0[k]=o[k]; o0.adj={}; R.base[e.id]=JFSam.pRect(S.cut,o0,e.id,525,600).r; var n=JFSam.pRect(S.cut,o,e.id,525,600); R.now[e.id]=n.r; R.rot[e.id]=n.ang; });
     (S.tx||[]).forEach(function(x){ var b=JFSam.txRect(o,x.id,525,600,true), n=JFSam.txRect(o,x.id,525,600); R.base[x.id]=b.r; R.now[x.id]=n.r; R.rot[x.id]=n.ang; });
     return R; }
@@ -496,8 +514,8 @@
   // 枠の丸：四隅＝大きさ（真ん中からの距離で）・［回す］＝真ん中のまわりに回す・［動かす］＝引いた分だけ動かす
   (function(){
     var h=null;
-    function start(e,kind){ if(!S.sel) return; e.preventDefault(); e.stopPropagation(); cap(e.currentTarget,e);
-      var R=rects(), r=R.now[S.sel], a=S.adj[S.sel]; h={ id:e.pointerId, kind:kind, z:snap(), a0:{dx:a.dx,dy:a.dy,s:a.s,r:a.r||0}, p0:pt(e), c:[r[0]+r[2]/2,r[1]+r[3]/2], moved:false }; }
+    function start(e,kind){ if(!S.sel) return; e.preventDefault(); e.stopPropagation(); var R=rects(); if(!R||!R.now[S.sel]) return; cap(e.currentTarget,e);
+      var r=R.now[S.sel], a=S.adj[S.sel]; h={ id:e.pointerId, kind:kind, z:snap(), a0:{dx:a.dx,dy:a.dy,s:a.s,r:a.r||0}, p0:pt(e), c:[r[0]+r[2]/2,r[1]+r[3]/2], moved:false }; }
     function move(e){ if(!h||e.pointerId!==h.id) return; var p=pt(e), a=h.a0, n={dx:a.dx,dy:a.dy,s:a.s,r:a.r}, c=h.c;
       if(h.kind==='s'){ var d0=Math.hypot(h.p0[0]-c[0],h.p0[1]-c[1])||1; n.s=a.s*Math.hypot(p[0]-c[0],p[1]-c[1])/d0; }
       else if(h.kind==='r') n.r=snapAng(a.r+Math.atan2(p[1]-c[1],p[0]-c[0])-Math.atan2(h.p0[1]-c[1],h.p0[0]-c[0]));
@@ -741,7 +759,11 @@
     var k0=Math.sqrt(max/b.size), n=Math.max(1,Math.ceil(Math.log(k0)/Math.log(0.95))-1);
     for(;n<80;n++){ var k=Math.pow(0.95,n), c=scaled(f.canvas,k), b2=await encPng(c,6); log.push(['縦横 '+Math.round(k*100)+'%',b2.size]); if(b2.size<=max) return res(b2,c.width,c.height,'縦横を '+Math.round(k*100)+'% に',6,k); }
     var c2=scaled(f.canvas,0.05); return res(await encPng(c2,6),c2.width,c2.height,'最後の守り',6,0.05); }   // 必ず収まる
+  // 12/29 仕上げを作っている間は、ほかのボタンを押せなくする（押せると、別の画面へ移った後で、急に完成の画面へ飛んだ。道具 douse_test が見つけた）
+  function tomeru(on){ $('s2').inert=on; document.querySelector('.bar').inert=on; }
   $('bDone').onclick=async function(){
+    if($('bDone').disabled) return; tomeru(true); try{ await doneGo(); } finally{ tomeru(false); } };
+  async function doneGo(){
     // 本物：できあがりを置き場に上げ、その住所を QR にする。見本では上げない
     $('bDone').disabled=true; var t0=performance.now(), W=waiter();
     try{ var f=await finalPng(function(p,lab){ W.set(p,lab); }); W.done(); S.final=f; S.finalMs=Math.round(performance.now()-t0); tm('出来上がり '+f.w+'x'+f.h+' '+(S.finalMs/1000).toFixed(2)+'秒');
@@ -991,9 +1013,9 @@
 
   // 試験用（見本だけ）：o = { d, c, filter, pos, size, full } の仕上げを PNG で返す（pos・size を省くとデザインの初めの値）
   kShow(); drHome();
-  // ---- 12/18 5言語（運営）：館内案内から入った時は館内案内の言語（?lang=）。単独で開いた時だけ上の帯の端に小さな切り替え ----
+  // ---- 12/18 5言語（運営）：館内案内から入った時は館内案内の言語（?lang=）。上の帯の右に切り替え ----
   if(window.JFT){ JFT.apply();
-    if(window.top===window){ var sel=$('lng'); JFT.LANGS.forEach(function(l){ var o=document.createElement('option'); o.value=l.code; o.textContent=l.short+' '+l.native; sel.appendChild(o); }); sel.value=JFT.lang(); $('lngBox').hidden=false;
+    { var sel=$('lng'); /* 12/29：館内案内の中で開いた時も出す（途中で替えられるように） */ JFT.LANGS.forEach(function(l){ var o=document.createElement('option'); o.value=l.code; o.textContent=l.short+' '+l.native; sel.appendChild(o); }); sel.value=JFT.lang(); $('lngBox').hidden=false;
       sel.onchange=function(){ JFT.set(sel.value); }; }
     document.documentElement.lang=JFT.lang();
     // 言語を変えた時：作ってから出す文言（デザインの見本の札・レイヤー・板の題・消しゴムの帯・文字の板）を作り直す。打っている文字や選んだ物はそのまま
