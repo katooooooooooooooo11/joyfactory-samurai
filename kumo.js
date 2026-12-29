@@ -217,6 +217,17 @@
   // 管理の画面（admin.js）用：フォルダの中の名前（頭なし）・小さな印を置く
   async function list(pre){ return (await listIn(pre)).map(function(o){ return o.base; }).sort(); }
   async function putTo(name,blob,type){ await upload(name,blob,type||blob.type||'application/octet-stream'); return name; }
+  // 2026-12-29 今日の組の一覧（番号・時間・名前・人数）。1階のタブレットの初めの画面が使う。門は施設の接続（/api/samurai の タブレットの口）
+  //   2階のスマホ（up.js）は同じ /api/samurai を入場券で読む＝元は1つ。読めない時は投げる（呼ぶ側は名前なしの一覧に落とす）
+  var LAPI=window.JF_SAM_LIST || API.replace(/samurai-drive(\?.*)?$/,'samurai');
+  async function todayList(){   /* today(t) は前からある日付の関数。同じ名前にしない */
+    var tk=await token(), day=today(), r;
+    try{ r=await fetch(LAPI+(LAPI.indexOf('?')<0?'?':'&')+'day='+day,{ headers:{ Authorization:'Bearer '+tk }, cache:'no-store' }); }
+    catch(e){ throw new Error('つながりません。Wi-Fi を確かめてください'); }
+    var j=await r.json().catch(function(){ return {}; });
+    if(!r.ok || !j.ok) throw new Error(j.error||('今日の組を読めませんでした（'+r.status+'）'));
+    return j;
+  }
   window.JFKumo={
     sweep:sweep, KEEP_DAYS:14,
     isIn:function(){ return !!sess; },
@@ -226,7 +237,7 @@
     putFinal:putFinal, sign:sign, LINK_SEC:LINK_SEC,
     norm:norm, groups:groups, find:find, findAll:findAll, put:put, get:get, done:done, keyPart:keyPart, names:names,
     list:list, putTo:putTo, del:del, pcState:pcState, pcCut:pcCut, pcAhead:pcAhead, PC_ON:PC_ON, PER:PER, WAITMAX:WAITMAX,
-    bands:bands, expand:expand, findAllX:findAllX,
+    bands:bands, expand:expand, findAllX:findAllX, today:todayList,
     ago:function(t){ var m=Math.round((Date.now()-t)/60000); return m<1?'いま':m<60?m+'分前':m<1440?Math.floor(m/60)+'時間前':Math.floor(m/1440)+'日前'; }
   };
 })();

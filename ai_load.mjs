@@ -163,10 +163,11 @@ window.JFAI = { state: st,
   })(),
   // 人の確からしさ P（1−背景）、肌と髪 S（髪＋体の肌＋顔の肌）、髪 H。写真と同じ大きさ。
   // AI の描き場所が失われていたら作り直す。結果に人が全くいない時も、作り直して1回だけやり直す
-  async person(img) {
+  // light（2026-12-29）＝会社のパソコンが切り終えた写真。案内の範囲 Z は端末で切る時（kirinuki.js）にしか使わないので作らない。人の形 P と顔 F は同じ物を返す
+  async person(img, light) {
     if (st.lost || !st.seg) { await make(); st.remade++; }
     let r = run(img);
     if (r.frac === 0 || st.lost) { await make(); st.remade++; r = run(img); }
-    window.__g = null; if (Object.keys(st.gl).length) r.Z = guides(img, r.F, r.P);
+    window.__g = null; if (!light && Object.keys(st.gl).length) r.Z = guides(img, r.F, r.P);
     return r;
   } };

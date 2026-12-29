@@ -56,7 +56,7 @@
 
   // ---- フィルター 10種（施設の T シャツの見本に合わせる） ----
   var FILTERS = [
-    { id: 'plane', ja: 'Plane' }, { id: 'default', ja: 'Default' }, { id: 'silet', ja: 'Silet' }, { id: 'engraving', ja: 'Engraving' },
+    { id: 'plane', ja: 'Plane' }, { id: 'dot', ja: 'Dot' }, { id: 'poly', ja: 'Polygon' }, { id: 'comic', ja: 'Comic' }, { id: 'kage', ja: 'Ink' }, { id: 'default', ja: 'Default' }, { id: 'silet', ja: 'Silet' }, { id: 'engraving', ja: 'Engraving' },
     { id: 'sumie', ja: 'SUMIE' }, { id: 'shuboku', ja: 'SHUBOKU' }, { id: 'hanga', ja: 'Hanga' }, { id: 'pop', ja: 'POP' },
     { id: 'washi', ja: 'WASHI' }, { id: 'denim', ja: 'DENIM' }
   ];
@@ -82,8 +82,10 @@
   }
   var INK = [24, 24, 28], PAPER = [240, 238, 232];
   // data: RGBA（人の部分）・w,h: 大きさ・cell: 網点の間隔（人の高さの 1/110 くらい）
-  function filterPixels(data, w, h, id, cell) {
+  function filterPixels(data, w, h, id, cell, gx) {
     if (!id || id === 'plane') return;
+    var ar = id.split(':');   // 'dot:2'＝粗さ 2（-3 細かい 〜 3 粗い。無い時は 0）
+    if (HITO[ar[0]]) { gx = gx || { u: 11 * (cell || 6), H: 110 * (cell || 6), f: [] }; gx.s = Math.pow(1.28, +ar[1] || 0); HITO[ar[0]](data, w, h, gx); return; }
     cell = Math.max(3, cell || 6);
     var A45 = Math.PI / 4, A15 = Math.PI / 12, A60 = Math.PI / 3;
     for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
@@ -120,6 +122,115 @@
     }
   }
 
+  // ---- 12/29 運営「ポリゴンとドットは人のフィルターにほしい」：人の描き方を変える4つ（ドット・ポリゴン・アメコミ・影絵） ----
+  //   マスや三角の大きさは画素の数でなく、顔の幅（u）と人の高さから決める＝小さい見本と出来上がりで同じ見え方になる
+  //   gx＝{ u: 顔の幅, H: 人の高さ, f: [[顔の真ん中x, y, 幅, 高さ]] }（渡した絵の中の点）
+  function geoOf(cut) {
+    var bb = cut.bbox || (cut.bbox = bbox(cut.rgba)), fs = (cut.faces || []).slice().sort(function (a, b) { return (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0); }), u, L;
+    var wd = function (f) { return Math.min(f.x1 - f.x0 + 1, (f.y1 - f.y0 + 1) / 1.15); };   // 長い髪は顔より下まで入るので、横と縦の小さい方で見る
+    if (fs.length) { u = wd(fs[0]); L = fs.filter(function (f) { return wd(f) > 0.4 * u; }).map(function (f) { var q = wd(f); return [(f.x0 + f.x1) / 2 - bb.x, f.y0 - bb.y + 0.62 * q * 1.15, q, q * 1.3]; }); }
+    else { u = Math.max(8, 0.62 * (bb.chin - bb.head)); L = [[bb.mx, bb.head + 0.6 * (bb.chin - bb.head), u, u * 1.3]]; }
+    return { u: Math.max(8, Math.min(u, 0.5 * bb.h)), H: bb.h, f: L };
+  }
+  // 計算用に縮めた絵：明るさと色（0〜1）・人の所だけ。顔の幅 150・全部で 120万画素まで
+  function hPrep(data, w, h, gx) {
+    var k = Math.min(1, 150 / gx.u, Math.sqrt(1.2e6 / (w * h))), W = Math.max(1, Math.ceil(w * k)), H = Math.max(1, Math.ceil(h * k)), n = W * H, R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), A = new Float32Array(n), C = new Float32Array(n), x, y, i, j;
+    for (y = 0; y < h; y++) { var o = Math.min(H - 1, y * k | 0) * W; for (x = 0; x < w; x++) { j = o + Math.min(W - 1, x * k | 0); C[j]++; i = (y * w + x) * 4; if (data[i + 3] > 128) { R[j] += data[i]; G[j] += data[i + 1]; B[j] += data[i + 2]; A[j]++; } } }
+    for (j = 0; j < n; j++) { var a = A[j]; if (a) { R[j] /= a * 255; G[j] /= a * 255; B[j] /= a * 255; } A[j] = C[j] ? a / C[j] : 0; }
+    var F = new Float32Array(n), Q = new Uint8Array(n), t = new Float32Array(n);   // F＝顔の近さ（1＝顔の中）・Q＝目から口の所（髪を入れない）
+    gx.f.forEach(function (q) { var cx = q[0] * k, cy = q[1] * k, rx = q[2] * k * 0.55, ry = q[3] * k * 0.55; for (var yy = Math.max(0, cy - 2 * ry | 0); yy < Math.min(H, cy + 2 * ry); yy++) for (var xx = Math.max(0, cx - 2 * rx | 0); xx < Math.min(W, cx + 2 * rx); xx++) { var d = Math.hypot((xx - cx) / rx, (yy - cy) / ry), v = 1 - sst(0.95, 1.5, d); if (v > F[yy * W + xx]) F[yy * W + xx] = v; if (Math.hypot((xx - cx) / (rx * 0.72), (yy - cy - ry * 0.12) / (ry * 0.62)) < 1) Q[yy * W + xx] = 1; } });
+    // 明るさ：顔は顔の中・服は服の中で広げる（肌の濃さの差は残す）
+    var hf = new Uint32Array(256), hb = new Uint32Array(256); for (j = 0; j < n; j++) if (A[j] > 0.5) { t[j] = 0.299 * R[j] + 0.587 * G[j] + 0.114 * B[j]; (Q[j] ? hf : hb)[t[j] * 255 | 0]++; }
+    var pc = function (hh, p) { var s = 0, c = 0, q; for (q = 0; q < 256; q++) s += hh[q]; for (q = 0; q < 256; q++) { c += hh[q]; if (c >= s * p) return q / 255; } return 1; };
+    var hs = hf.some(function (v) { return v; }) ? hf : hb, f0 = pc(hs, 0.02), fm = pc(hs, 0.5), f1 = pc(hs, 0.985), b0 = pc(hb, 0.02), b1 = pc(hb, 0.985), top = Math.max(0.58, Math.min(0.96, 0.44 + fm * 1.0)), tg = Math.max(0.34, Math.min(0.72, 0.60 + (fm - 0.5) * 1.1)) / top, m0 = Math.max(0.1, Math.min(0.9, (fm - f0) / Math.max(0.05, f1 - f0))), gm = Math.log(tg) / Math.log(m0);
+    for (j = 0; j < n; j++) if (A[j] > 0) { var l = 0.299 * R[j] + 0.587 * G[j] + 0.114 * B[j], tf = top * Math.pow(Math.max(0, Math.min(1, (l - f0) / Math.max(0.05, f1 - f0))), gm), tb = Math.max(0, Math.min(1, (l - b0) / Math.max(0.05, b1 - b0))), v2 = tf * F[j] + tb * (1 - F[j]), q2 = l > 0.004 ? v2 / l : 1;
+      var sa = F[j] > 0.5 ? 1.08 : 1.3; R[j] = v2 + (R[j] - l) * Math.min(1.7, Math.max(0.8, q2)) * sa; G[j] = v2 + (G[j] - l) * Math.min(1.7, Math.max(0.8, q2)) * sa; B[j] = v2 + (B[j] - l) * Math.min(1.7, Math.max(0.8, q2)) * sa; t[j] = v2; }
+    return { k: k, W: W, H: H, R: R, G: G, B: B, A: A, F: F, Q: Q, t: t };
+  }
+  // ぼかし（人の所だけで平均。3回の箱ぼかし＝なだらかなぼかしに近い）
+  function hBlur(s, m, W, H, sig) {
+    var r = Math.max(1, Math.round(sig * 1.0)), n = W * H, a = new Float32Array(n), b = new Float32Array(n), z = new Float32Array(n), x, y, i, p;
+    for (i = 0; i < n; i++) { b[i] = m[i] > 0.5 ? 1 : 0; a[i] = b[i] ? s[i] : 0; }
+    var run = function (v) { for (p = 0; p < 3; p++) { for (y = 0; y < H; y++) { var o = y * W, c = 0; for (x = -r; x < W; x++) { if (x + r < W) c += v[o + x + r]; if (x - r - 1 >= 0) c -= v[o + x - r - 1]; if (x >= 0) z[o + x] = c; } } for (x = 0; x < W; x++) { c = 0; for (y = -r; y < H; y++) { if (y + r < H) c += z[(y + r) * W + x]; if (y - r - 1 >= 0) c -= z[(y - r - 1) * W + x]; if (y >= 0) v[y * W + x] = c / ((2 * r + 1) * (2 * r + 1)); } } } };
+    run(a); run(b); for (i = 0; i < n; i++) a[i] = b[i] > 1e-4 ? a[i] / b[i] : 0; return a;
+  }
+  function samp(v, W, H, x, y) { x = x < 0 ? 0 : x > W - 1.001 ? W - 1.001 : x; y = y < 0 ? 0 : y > H - 1.001 ? H - 1.001 : y; var a = x | 0, b = y | 0, fx = x - a, fy = y - b, i = b * W + a, r = W > 1 ? 1 : 0, d = H > 1 ? W : 0; return (v[i] * (1 - fx) + v[i + r] * fx) * (1 - fy) + (v[i + d] * (1 - fx) + v[i + d + r] * fx) * fy; }
+  function u8(v) { v = v * 255; return v < 0 ? 0 : v > 255 ? 255 : v; }
+  // 1) ドット：マスごとの平均の色を 25色までにしぼり、まわりに1マスの黒いふち
+  function hDot(data, w, h, gx) {
+    var P = hPrep(data, w, h, gx), c = Math.max(gx.u / 22, gx.H / 190) * gx.s, bl = hBlur(P.t, P.A, P.W, P.H, Math.max(1, gx.u * P.k * 0.045)), W = Math.ceil(w / c), H = Math.ceil(h / c), n = W * H, s = new Float32Array(n * 5), x, y, j, i, q;
+    for (y = 0; y < P.H; y++) for (x = 0; x < P.W; x++) { i = y * P.W + x; j = (Math.min(H - 1, (y + 0.5) / P.k / c | 0) * W + Math.min(W - 1, (x + 0.5) / P.k / c | 0)) * 5; var a = P.A[i]; s[j + 4]++; if (a > 0.5) { var dk = P.t[i] < bl[i] - 0.05 ? (P.t[i] - bl[i]) * 1.1 : 0; s[j] += P.R[i] + dk; s[j + 1] += P.G[i] + dk; s[j + 2] += P.B[i] + dk; s[j + 3]++; } }
+    var on = new Uint8Array(n), L = [], v = new Float32Array(n * 3), l0 = new Float32Array(n);
+    for (j = 0; j < n; j++) if (s[j * 5 + 3] > 0.45 * s[j * 5 + 4] && s[j * 5 + 4]) { on[j] = 1; L.push(j); for (q = 0; q < 3; q++) v[j * 3 + q] = s[j * 5 + q] / s[j * 5 + 3]; l0[j] = 0.3 * v[j * 3] + 0.59 * v[j * 3 + 1] + 0.11 * v[j * 3 + 2]; }
+    if (!L.length) return;
+    L.forEach(function (p) { var m = 0, k = 0, px = p % W; [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, -1], [1, -1], [-1, 1]].forEach(function (d) { var X = px + d[0], z = p + d[0] + d[1] * W; if (X >= 0 && X < W && z >= 0 && z < n && on[z]) { m += l0[z]; k++; } }); if (k) { m = (l0[p] - m / k) * 0.6; for (q = 0; q < 3; q++) v[p * 3 + q] = Math.max(0, Math.min(1, v[p * 3 + q] + m)); } });   // 目鼻が消えないように、となりとの差を少し強める
+    var o = new Uint8ClampedArray(n * 4), paint = function (M, K0) {   // 顔とほかで別に色をしぼる（肌が服の色に寄らない）
+      if (!M.length) return; var K = Math.min(K0, M.length), pal = [], srt = M.slice().sort(function (a, b) { return l0[a] - l0[b] || a - b; }), e, best, bd, d;
+      for (i = 0; i < K; i++) { j = srt[Math.floor((i + 0.5) * M.length / K)]; pal.push([v[j * 3], v[j * 3 + 1], v[j * 3 + 2]]); }
+      var near = function (r, g, b) { best = 0; bd = 9; for (e = 0; e < K; e++) { d = (r - pal[e][0]) * (r - pal[e][0]) + 1.4 * (g - pal[e][1]) * (g - pal[e][1]) + (b - pal[e][2]) * (b - pal[e][2]); if (d < bd) { bd = d; best = e; } } return best; };
+      for (var it = 0; it < 14; it++) { var S = pal.map(function () { return [0, 0, 0, 0]; }); M.forEach(function (p) { var z = S[near(v[p * 3], v[p * 3 + 1], v[p * 3 + 2])]; z[0] += v[p * 3]; z[1] += v[p * 3 + 1]; z[2] += v[p * 3 + 2]; z[3]++; }); S.forEach(function (z, m) { if (z[3]) pal[m] = [z[0] / z[3], z[1] / z[3], z[2] / z[3]]; }); }
+      M.forEach(function (p) { var z = pal[near(v[p * 3], v[p * 3 + 1], v[p * 3 + 2])]; o[p * 4] = u8(z[0]); o[p * 4 + 1] = u8(z[1]); o[p * 4 + 2] = u8(z[2]); o[p * 4 + 3] = 255; }); };
+    var isF = function (p) { return P.F[Math.min(P.H - 1, ((p / W | 0) + 0.5) * c * P.k | 0) * P.W + Math.min(P.W - 1, (p % W + 0.5) * c * P.k | 0)] > 0.6; };
+    paint(L.filter(isF), 9); paint(L.filter(function (p) { return !isF(p); }), 16);
+    L.forEach(function (p) { [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (g) { var X = p % W + g[0], z = p + g[0] + g[1] * W; if (X < 0 || X >= W || z < 0 || z >= n || on[z] || o[z * 4 + 3]) return; o[z * 4] = 20; o[z * 4 + 1] = 16; o[z * 4 + 2] = 28; o[z * 4 + 3] = 255; }); });
+    for (y = 0; y < h; y++) { var yo = Math.min(H - 1, y / c | 0) * W; for (x = 0; x < w; x++) { j = (yo + Math.min(W - 1, x / c | 0)) * 4; i = (y * w + x) * 4; data[i] = o[j]; data[i + 1] = o[j + 1]; data[i + 2] = o[j + 2]; data[i + 3] = o[j + 3]; } }
+  }
+  // 点の集まりを、細長くなりにくい三角に分ける（ドロネー三角形分割・1点ずつ足す）。P＝[x0,y0,x1,y1…] → 三角の頂点の番号
+  function delau(P, w, h) {
+    var N = P.length / 2, m = Math.max(w, h) * 20, X = P.concat([w / 2 - m, -m, w / 2 + m, -m, w / 2, m * 1.5]), V = [N, N + 1, N + 2], E = [-1, -1, -1], dead = [0], last = 0;
+    var side = function (a, b, x, y) { return (X[2 * b] - X[2 * a]) * (y - X[2 * a + 1]) - (X[2 * b + 1] - X[2 * a + 1]) * (x - X[2 * a]); };
+    var inC = function (t, x, y) { var a = V[3 * t], b = V[3 * t + 1], c = V[3 * t + 2], ax = X[2 * a] - x, ay = X[2 * a + 1] - y, bx = X[2 * b] - x, by = X[2 * b + 1] - y, cx = X[2 * c] - x, cy = X[2 * c + 1] - y; return (ax * ax + ay * ay) * (bx * cy - cx * by) - (bx * bx + by * by) * (ax * cy - cx * ay) + (cx * cx + cy * cy) * (ax * by - bx * ay) > 0; };
+    for (var p = 0; p < N; p++) { var x = X[2 * p], y = X[2 * p + 1], t = last, g = 0, i;
+      for (; g < 20000; g++) { for (i = 0; i < 3; i++) if (side(V[3 * t + i], V[3 * t + (i + 1) % 3], x, y) < 0 && E[3 * t + i] >= 0) break; if (i === 3) break; t = E[3 * t + i]; }
+      var bad = [t], st = [t], bn = []; dead[t] = 1;
+      while (st.length) { var c = st.pop(); for (i = 0; i < 3; i++) { var q = E[3 * c + i]; if (q >= 0 && dead[q]) continue; if (q >= 0 && inC(q, x, y)) { dead[q] = 1; bad.push(q); st.push(q); } else bn.push([V[3 * c + i], V[3 * c + (i + 1) % 3], q, c]); } }
+      bn = bn.filter(function (b) { return b[2] < 0 || !dead[b[2]]; });
+      var by0 = {}, ids = bn.map(function (b) { var z = bad.length ? bad.pop() : dead.length; dead[z] = 0; by0[b[0]] = z; return z; });
+      bn.forEach(function (b, k) { var z = ids[k]; V[3 * z] = b[0]; V[3 * z + 1] = b[1]; V[3 * z + 2] = p; E[3 * z] = b[2]; E[3 * z + 1] = by0[b[1]]; });
+      bn.forEach(function (b, k) { var z = ids[k], r = E[3 * z + 1]; E[3 * r + 2] = z; if (b[2] >= 0) for (i = 0; i < 3; i++) if (V[3 * b[2] + i] === b[1] && V[3 * b[2] + (i + 1) % 3] === b[0]) E[3 * b[2] + i] = z; last = z; }); }
+    var out = []; for (t = 0; t < dead.length; t++) if (!dead[t] && V[3 * t] < N && V[3 * t + 1] < N && V[3 * t + 2] < N) out.push([V[3 * t], V[3 * t + 1], V[3 * t + 2]]); return out;
+  }
+  // 2) ポリゴン：目鼻口と柄のきわほど小さい三角。1つの三角は1色（人の形のふちは切り抜きのまま）
+  function hPoly(data, w, h, gx) {
+    var P = hPrep(data, w, h, gx), W = P.W, H = P.H, n = W * H, u = gx.u * P.k, L = hBlur(P.t, P.A, W, H, Math.max(1, u * 0.012)), x, y, i, E = new Float32Array(n), hs = [];
+    for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) { i = y * W + x; if (P.A[i] > 0.5 && P.A[i - 1] > 0.5 && P.A[i + 1] > 0.5 && P.A[i - W] > 0.5 && P.A[i + W] > 0.5) { E[i] = Math.hypot(L[i + 1] - L[i - 1], L[i + W] - L[i - W]); if (P.F[i] > 0.9) hs.push(E[i]); } }
+    hs.sort(function (a, b) { return a - b; }); var hi = Math.max(0.01, hs.length ? hs[Math.floor(hs.length * 0.95)] : 0.08), cand = [], bk = new Uint8Array(n), pts = [], ram = function (e, a, b, p, q) { var z = Math.max(0, Math.min(1, (e - a) / (b - a))); return p + (q - p) * z; };
+    var put = function (px, py, r) { pts.push(px, py); var r2 = r * r, y0 = Math.max(0, py - r | 0), y1 = Math.min(H - 1, py + r | 0), x0 = Math.max(0, px - r | 0), x1 = Math.min(W - 1, px + r | 0); for (var b = y0; b <= y1; b++) for (var a = x0; a <= x1; a++) if ((a - px) * (a - px) + (b - py) * (b - py) <= r2) bk[b * W + a] = 1; };
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) { i = y * W + x; if (P.A[i] > 0.5) cand.push([E[i] / hi + 0.25 * hash(x, y, 9), i]); }
+    cand.sort(function (a, b) { return b[0] - a[0]; });
+    for (var c = 0; c < cand.length && pts.length < 24000; c++) { i = cand[c][1]; if (bk[i]) continue; var e = E[i] / hi, r = P.F[i] > 0.5 ? ram(e, 0.1, 0.9, 0.15, 0.05) : ram(e, 0.15, 0.9, 0.36, 0.13); put(i % W, (i / W) | 0, Math.max(1.2, r * u * gx.s)); }
+    for (i = 0; i <= 8; i++) pts.push(W * i / 8, -2 - i * 0.01, W * i / 8, H + 2 + i * 0.01, -2 - i * 0.01, H * (i + 0.37) / 9, W + 2 + i * 0.01, H * (i + 0.37) / 9);
+    // 近い順に足すと速い：細い帯ごとに行ったり来たり
+    var B = Math.max(4, u * 0.5), o = []; for (i = 0; i < pts.length; i += 2) o.push([pts[i] + 0.01 * hash(i, 1, 4), pts[i + 1] + 0.01 * hash(i, 2, 5)]);
+    o.sort(function (a, b) { var p = Math.floor(a[1] / B), q = Math.floor(b[1] / B); return p - q || (p & 1 ? b[0] - a[0] : a[0] - b[0]); }); var fl = []; o.forEach(function (a) { fl.push(a[0], a[1]); });
+    var k = P.k, T = delau(fl, W, H);
+    T.forEach(function (t) { var X = [fl[2 * t[0]] / k, fl[2 * t[1]] / k, fl[2 * t[2]] / k], Y = [fl[2 * t[0] + 1] / k, fl[2 * t[1] + 1] / k, fl[2 * t[2] + 1] / k], s = [0, 0, 0], m = 0, sp = [], y0 = Math.max(0, Math.ceil(Math.min(Y[0], Y[1], Y[2]))), y1 = Math.min(h - 1, Math.ceil(Math.max(Y[0], Y[1], Y[2])) - 1), a, b, z, j;
+      for (b = y0; b <= y1; b++) { var l = Infinity, r = -Infinity; for (a = 0; a < 3; a++) { var c2 = (a + 1) % 3, ya = Y[a], yb = Y[c2]; if ((ya <= b) !== (yb <= b)) { z = X[a] + (b - ya) / (yb - ya) * (X[c2] - X[a]); if (z < l) l = z; if (z > r) r = z; } } l = Math.max(0, Math.ceil(l)); r = Math.min(w - 1, Math.ceil(r) - 1); if (r < l) continue; sp.push(b, l, r); }
+      for (a = 0; a < sp.length; a += 3) for (z = sp[a + 1]; z <= sp[a + 2]; z += 1) { j = Math.min(H - 1, sp[a] * k | 0) * W + Math.min(W - 1, z * k | 0); if (P.A[j] > 0.5) { s[0] += P.R[j]; s[1] += P.G[j]; s[2] += P.B[j]; m++; } }
+      if (!m) return; var cx = (X[0] + X[1] + X[2]) / 3 * k, cy = (Y[0] + Y[1] + Y[2]) / 3 * k, f = P.F[Math.min(H - 1, Math.max(0, cy | 0)) * W + Math.min(W - 1, Math.max(0, cx | 0))], v = (hash(cx * 7 | 0, cy * 7 | 0, 3) - 0.5) * (f > 0.5 ? 0.05 : 0.12), R = u8(s[0] / m + v), G = u8(s[1] / m + v), Q = u8(s[2] / m + v);   // 三角ごとに少しだけ明暗をずらす＝面が立って見える
+      for (a = 0; a < sp.length; a += 3) for (z = sp[a + 1]; z <= sp[a + 2]; z++) { j = (sp[a] * w + z) * 4; if (data[j + 3]) { data[j] = R; data[j + 1] = G; data[j + 2] = Q; } } });
+  }
+  // 黒い線と黒い面の濃さ（0＝黒・1＝白）。顔の中の黒の割合をそろえる＝肌の濃さに関係なく目が見える
+  function hInk(P, u, share, body) {
+    var W = P.W, H = P.H, n = W * H, s = hBlur(P.t, P.A, W, H, Math.max(1, u * 0.007)), g = hBlur(s, P.A, W, H, u * 0.05), g2 = hBlur(s, P.A, W, H, u * 0.16), a = [], i;
+    for (i = 0; i < n; i++) { var lf = P.F[i]; s[i] += (s[i] - g[i]) * (1.2 + 2.2 * lf) + (s[i] - g2[i]) * (0.5 + 0.5 * lf); if (P.A[i] > 0.5 && P.Q[i] && g2[i] > 0.27) a.push(s[i]); }   // 髪の黒い面は数えない
+    a.sort(function (p, q) { return p - q; }); var th = a.length ? Math.max(0.14, a[Math.floor(a.length * share)]) : body;   // 0.14＝髪など、もともと黒い所は必ず黒
+    for (i = 0; i < n; i++) s[i] -= th * P.F[i] + body * (1 - P.F[i]); return hBlur(s, P.A, W, H, 1);
+  }
+  // 3) アメコミ：色を3段の平らな面に・暗い側に網点・黒い線
+  function hComic(data, w, h, gx) {
+    var P = hPrep(data, w, h, gx), W = P.W, H = P.H, u = gx.u * P.k, k = P.k, sg = Math.max(1, u * 0.022), t = hBlur(P.t, P.A, W, H, sg), R = hBlur(P.R, P.A, W, H, sg), G = hBlur(P.G, P.A, W, H, sg), B = hBlur(P.B, P.A, W, H, sg), I = hInk(P, u, 0.12, 0.17), cell = Math.max(gx.u / 17, gx.H / 190);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { var i = (y * w + x) * 4; if (!data[i + 3]) continue; var X = (x + 0.5) * k - 0.5, Y = (y + 0.5) * k - 0.5, cx = X < 0 ? 0 : X > W - 1.001 ? W - 1.001 : X, cy = Y < 0 ? 0 : Y > H - 1.001 ? H - 1.001 : Y, p = cx | 0, z = cy | 0, fx = cx - p, fy = cy - z, j = z * W + p, jr = W > 1 ? 1 : 0, jd = H > 1 ? W : 0, w0 = (1 - fx) * (1 - fy), w1 = fx * (1 - fy), w2 = (1 - fx) * fy, w3 = fx * fy, m = function (v) { return v[j] * w0 + v[j + jr] * w1 + v[j + jd] * w2 + v[j + jd + jr] * w3; }, l = m(t), r = m(R), g = m(G), b = m(B), ink = sst(-0.03, 0.03, m(I));
+      var q = 0.24 + 0.34 * sst(0.30, 0.36, l) + 0.34 * sst(0.60, 0.66, l), dd = l > 0.26 && l < 0.62 ? dot(x, y, cell, Math.PI / 4, 0.42 * (1 - sst(0.50, 0.62, l)) * sst(0.26, 0.36, l)) : 0, c = 1.55; q -= 0.16 * dd;
+      data[i] = u8((q + (r - l) * c) * ink + 0.05 * (1 - ink)); data[i + 1] = u8((q + (g - l) * c) * ink + 0.04 * (1 - ink)); data[i + 2] = u8((q + (b - l) * c) * ink + 0.07 * (1 - ink)); }
+  }
+  // 4) 影絵：黒と生成りの2色
+  function hKage(data, w, h, gx) {
+    var P = hPrep(data, w, h, gx), I = hInk(P, gx.u * P.k, 0.19, 0.5), k = P.k;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { var i = (y * w + x) * 4; if (!data[i + 3]) continue; var v = sst(-0.03, 0.03, samp(I, P.W, P.H, (x + 0.5) * k - 0.5, (y + 0.5) * k - 0.5)); data[i] = 12 + 234 * v; data[i + 1] = 12 + 231 * v; data[i + 2] = 15 + 219 * v; }
+  }
+  var HITO = { dot: hDot, poly: hPoly, comic: hComic, kage: hKage };
+
   // ---- 人の範囲（不透明な所の外わく） ----
   function bbox(rgba) {
     var w = rgba.width, h = rgba.height, d = rgba.data, x0 = w, x1 = -1, y0 = h, y1 = -1;
@@ -136,11 +247,12 @@
   function person(cut, filter, mono) {
     cut._f = cut._f || {}; var key = filter + (mono ? '|m' : '');
     if (cut._f[key]) return cut._f[key];
+    if (filter.indexOf(':') > 0) Object.keys(cut._f).forEach(function (k) { if (k.indexOf(filter.split(':')[0] + ':') === 0) delete cut._f[k]; });   // つまみを動かすたびに大きな絵をためない
     var bb = cut.bbox || (cut.bbox = bbox(cut.rgba));
     var src = document.createElement('canvas'); src.width = bb.w; src.height = bb.h;
     var sctx = src.getContext('2d'), img = sctx.createImageData(bb.w, bb.h), sd = cut.rgba.data, W = cut.rgba.width;
     for (var y = 0; y < bb.h; y++) { var o = ((y + bb.y) * W + bb.x) * 4; img.data.set(sd.subarray(o, o + bb.w * 4), y * bb.w * 4); }
-    filterPixels(img.data, bb.w, bb.h, filter, bb.h / 110);
+    filterPixels(img.data, bb.w, bb.h, filter, bb.h / 110, HITO[filter.split(':')[0]] ? geoOf(cut) : null);
     if (mono) for (var q = 0, D = img.data; q < D.length; q += 4) { var g = 0.3 * D[q] + 0.59 * D[q + 1] + 0.11 * D[q + 2]; D[q] = D[q + 1] = D[q + 2] = g; }
     sctx.putImageData(img, 0, 0);
     return (cut._f[key] = src);
@@ -379,13 +491,23 @@
       ctx.drawImage(o.img, iw * r[0], ih * r[1], iw * (r[2] - r[0]), ih * (r[3] - r[1]), outW * r[0], outH * r[1], outW * (r[2] - r[0]), outH * (r[3] - r[1])); drawDate(ctx, o, outW); }
     // 回した時は、人の向きのまま「あごより上」を切り出す（四角は画面の外まで広げて、回しても頭が欠けないように）
     var tp = (pR || pF) ? -outH : 0, lx = (pR || pF) ? -outW : 0, lw = (pR || pF) ? 3 * outW : outW;
-    if (L.head && (PL.length > 1 || (PL.length && PL[0] !== 'p'))) { PL.forEach(function (id) { headOver(ctx, cut, o, id, outW, outH); }); return c; } // 足した人がいる時：人ごとに顔を字の前へ
+    if (L.head && (PL.length > 1 || (PL.length && PL[0] !== 'p'))) { headsOver(ctx, cut, o, PL, outW, outH); return c; } // 足した人がいる時：人ごとに顔を字の前へ
     if (L.head && PL.length) rotAt(ctx, pRect, pR, function () { ctx.save(); ctx.beginPath(); ctx.rect(lx, tp, lw, dy + bb.chin * scale - tp);
       // 2人以上の写真：AI が見つけた顔（顔の肌と髪）ごとに、その顔の幅の列だけ、顔の下の端まで字の前に出す（いちばん上の顔は上の帯で出ている）
       var fc = cut.faces || [];
       if (fc.length >= 2) fc.forEach(function (f) { var c0 = f.y1 - bb.y; if (c0 <= bb.chin) return; ctx.rect(dx + (f.x0 - bb.x) * scale, tp, (f.x1 - f.x0 + 1) * scale, dy + c0 * scale - tp); });
       ctx.clip(); ctx.drawImage(src, dx, dy, dw, dh); ctx.restore(); }, pF);
     return c;
+  }
+
+  // 12/29 運営「顔が変に切れて出てきた」：後ろの人の頭が、手前に重ねた人の体の上にまで出ていた。頭だけを別の紙に後ろの人から描き、手前の人の形で隠れる所を消してから重ねる
+  function headsOver(ctx, cut, o, PL, outW, outH) {
+    // 紙の高さは、いちばん下の顔の下の端まで（印刷の 4200x4800 でメモリを使いすぎない）。回した・裏返した人がいる時は全部
+    var hb = 1; PL.forEach(function (id) { var R = pRect(cut, o, id, outW, outH), q = R.c.bbox || (R.c.bbox = bbox(R.c.rgba)), m = q.chin; (R.c.faces || []).forEach(function (f) { m = Math.max(m, f.y1 - q.y); }); hb = Math.max(hb, (R.ang || R.f) ? outH : Math.ceil(R.P.dy + m * R.P.scale) + 2); });
+    var h = document.createElement('canvas'); h.width = outW; h.height = Math.max(1, Math.min(outH, hb)); var x = h.getContext('2d'); if (!x) { PL.forEach(function (id) { headOver(ctx, cut, o, id, outW, outH); }); return; }
+    x.imageSmoothingQuality = 'high';
+    PL.forEach(function (id, i) { if (i) { x.save(); x.globalCompositeOperation = 'destination-out'; drawPerson(x, cut, o, id, outW, outH); x.restore(); } headOver(x, cut, o, id, outW, outH); });
+    ctx.drawImage(h, 0, 0); h.width = h.height = 1;
   }
 
   // 顔とその上（振り上げた刀）を字の前に出す（1人分。compose の終わりと同じ描き方）
@@ -397,5 +519,5 @@
       ctx.clip(); ctx.drawImage(src, P.dx, P.dy, P.dw, P.dh); ctx.restore(); }, R.f);
   }
 
-  root.JFSam = { txRect: txRect, txFont: txFont, TXF_IDS: TXF_IDS, pRect: pRect, persons: persons, GROUP_MIN: GROUP_MIN, ADJ0: ADJ0, objRects: objRects, isId: isId, place: place, FIT: FIT, TPL: TPL, COLORS: COLORS, FILTERS: FILTERS, filterPixels: filterPixels, person: person, compose: compose, bbox: bbox, W0: W0, H0: H0 };
+  root.JFSam = { geoOf: geoOf, txRect: txRect, txFont: txFont, TXF_IDS: TXF_IDS, pRect: pRect, persons: persons, GROUP_MIN: GROUP_MIN, ADJ0: ADJ0, objRects: objRects, isId: isId, place: place, FIT: FIT, TPL: TPL, COLORS: COLORS, FILTERS: FILTERS, filterPixels: filterPixels, person: person, compose: compose, bbox: bbox, W0: W0, H0: H0 };
 })(typeof window !== 'undefined' ? window : globalThis);
